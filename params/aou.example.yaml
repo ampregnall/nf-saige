@@ -1,0 +1,12 @@
+# Example params for All of Us. Copy to params/aou.yaml and fill in.
+# Use with:  nextflow run main.nf -profile aou -params-file params/aou.yaml
+
+cohort: aou_v8_eur        # used in output paths; include CDR version and ancestry
+run: smoke                # smoke first, then grm
+
+# PLINK prefix (no extension) of LD-pruned, common, high-quality autosomal variants.
+# Build this once from the All of Us array or ACAF callset (see README, "Step 0 input").
+grm_plink: gs://FILL-workspace-bucket/genotypes/aou_v8_pruned
+
+grm_n_markers: 5000
+grm_relatedness_cutoff: 0.05

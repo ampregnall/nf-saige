@@ -39,32 +39,15 @@ workflow {
     container: ${params.saige_container}
     """.stripIndent()
 
-    input_ch = channel.fromPath(params.input)
-    populations_ch = channel.of('EUR', 'AFR', 'AMR', "EAS", "SAS")
-    geno_ch = channel.fromFilePairs("${params.genotypes}.{bed,bim,fam}", size: 3)
+    input_ch = channel.fromPath(params.input, checkIfExists: true)
+    populations_ch = channel.of(params.populations)
+    geno_ch = channel.fromFilePairs("${params.genotypes}.{bed,bim,fam}", size: 3, checkIfExists: true)
     prune_ch = input_ch
         .combine(populations_ch)
         .combine(geno_ch)
 
-    if (params.run == 'smoke') {
-         requireParam('grm_plink')
-         def plink = plinkFiles(params.grm_plink)
-         SMOKE_TEST(params.cohort, plink)
-         exit()
-    }
-    
+    // Hardcall genotypes
     ch_hardcalled_genotypes = HARDCALL_GENOTYPES(prune_ch)
     ch_hardcalled_genotypes.view()
-    
-    //LD_PRUNE(ch_hardcalled_genotypes)
 
-
-    // else if (params.run == 'grm') {
-    //     requireParam('grm_plink')
-    //     def plink = plinkFiles(params.grm_plink)
-    //     SAIGE_SPARSE_GRM(params.cohort, plink)
-    // }
-    // else {
-    //     error "Unknown --run '${params.run}'. Use one of: smoke, grm"
-    // }
 }

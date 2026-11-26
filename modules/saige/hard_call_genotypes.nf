@@ -1,4 +1,5 @@
 process HARDCALL_GENOTYPES {
+    tag "${population}"
     container "quay.io/biocontainers/plink2:2.0.0a7.post13--hea6131b_0"
 
     input:
@@ -16,8 +17,8 @@ process HARDCALL_GENOTYPES {
         --set-all-var-ids '@:#:\$r:\$a' \
         --autosome \
         --snps-only \
-        --geno ${params.prune_geno} \
-        --hwe ${params.prune_hwe} \
+        --geno ${params.qc_geno} \
+        --hwe ${params.qc_hwe} \
         --make-bed \
         --out ${population}_hc_genotypes
     """

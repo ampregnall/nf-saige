@@ -2,3 +2,4 @@ work/
 .nextflow*
 results/
 params/aou.yaml
+.DS_store

@@ -1,5 +1,16 @@
+# Nextflow runtime files
 work/
 .nextflow*
 results/
+
+# Local parameter files (may contain bucket paths and project IDs)
 params/aou.yaml
-.DS_store
+
+# macOS
+.DS_Store
+
+# Local data: test and reference genotypes (too large for GitHub)
+assets/test/
+assets/*.pgen*
+assets/*.pvar*
+assets/*.psam

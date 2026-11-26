@@ -10,7 +10,7 @@
 process SMOKE_TEST {
     tag "${cohort}"
     label 'process_small'
-    publishDir "${params.outdir}/${cohort}/smoke", mode: 'copy'
+    publishDir path: { "${params.outdir}/${cohort}/smoke" }, mode: 'copy'
 
     input:
     val  cohort

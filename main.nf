@@ -4,7 +4,6 @@
  * Cohort-agnostic association pipeline (SAIGE-GENE+ first; GWAS and PheWAS later).
  *
  * Built one stage at a time. Choose what to run with --run:
- *   --run smoke   check executor, container and bucket access (run this first)
  *   --run grm     SAIGE step 0: sparse GRM (once per cohort)
  *
  * Every stage can be skipped by pointing at outputs you already have
@@ -13,7 +12,6 @@
 
 nextflow.enable.dsl = 2
 
-include { SMOKE_TEST       } from './modules/smoke'
 include { HARDCALL_GENOTYPES } from './modules/saige/hard_call_genotypes'
 include { SAIGE_SPARSE_GRM } from './modules/saige/step0_sparse_grm'
 // include { LD_PRUNE } from './modules/saige/ld_prune'

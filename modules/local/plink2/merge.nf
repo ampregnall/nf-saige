@@ -14,7 +14,6 @@ process MERGE_GRM_MARKERS {
     tag "${meta.id}"
     label 'process_plink'
     container "${params.plink2_container}"
-    publishDir path: { "${params.outdir}/${params.cohort}/grm_markers" }, mode: 'copy'
 
     input:
         tuple val(meta), path(plink_files)

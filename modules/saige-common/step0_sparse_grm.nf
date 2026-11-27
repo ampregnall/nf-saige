@@ -12,7 +12,7 @@
 process SAIGE_SPARSE_GRM {
     tag "${cohort}"
     label 'process_grm'
-    publishDir "${params.outdir}/${cohort}/step0_sparse_grm", mode: 'copy'
+    publishDir path: { "${params.outdir}/${cohort}/step0_sparse_grm" }, mode: 'copy'
 
     input:
     val  cohort

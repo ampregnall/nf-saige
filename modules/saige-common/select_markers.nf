@@ -15,6 +15,7 @@ process SELECT_GRM_MARKERS {
     tag "${meta.id}"
     label 'process_small'
     container "${params.plink2_container}"
+    publishDir path: { "${params.outdir}/${params.cohort}/grm_markers" }, mode: 'copy', pattern: '*.summary.tsv'
 
     input:
         tuple val(meta), path(prune_ins), path(acounts)

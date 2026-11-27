@@ -19,7 +19,8 @@ include { HARDCALL_GENOTYPES } from './modules/saige-common/hard_call_genotypes'
 include { SAIGE_SPARSE_GRM   } from './modules/saige-common/step0_sparse_grm'
 include { LD_PRUNE           } from './modules/saige-common/ld_prune'
 include { SELECT_GRM_MARKERS } from './modules/saige-common/select_markers'
-include { EXTRACT_MARKERS } from './modules/saige-common/extract_markers'
+include { EXTRACT_MARKERS    } from './modules/saige-common/extract_markers'
+include { MERGE_GRM_MARKERS  } from './modules/saige-common/merge'
 
 def plinkFiles(String prefix) {
     ['bed', 'bim', 'fam'].collect { ext -> file("${prefix}.${ext}", checkIfExists: true) }
@@ -107,17 +108,30 @@ workflow {
             .findAll { line -> line.startsWith('WARNING') }
             .each { line -> log.warn "SELECT_GRM_MARKERS (${meta.id}): ${line.tokenize('\t')[1]}" }
     }
-    // [id:AFR, population:AFR]
-    ch_markers_keyed  = SELECT_GRM_MARKERS.out.markers
-        .map  { meta, file -> [ meta.population, file ] }
+
+    // Send each population's marker list back to its per-chromosome hard-called files
+    ch_markers_keyed = SELECT_GRM_MARKERS.out.markers
+        .map { meta, ids -> [meta.population, ids] }
 
     ch_hardcalled_keyed = ch_hardcalled
         .map { meta, plink -> [meta.population, meta, plink] }
 
-    ch_merge = ch_hardcalled_keyed
+    ch_extract_input = ch_hardcalled_keyed
         .combine(ch_markers_keyed, by: 0)
-        .map { _population, meta, plink, markers -> [ meta, plink, markers ] }
-    
-    EXTRACT_MARKERS(ch_merge)
+        .map { _population, meta, plink, ids -> [meta, plink, ids] }
 
+    // Extract the selected markers per population x chromosome
+    EXTRACT_MARKERS(ch_extract_input)
+
+    // Gather each population's chromosomes and merge them into one fileset
+    ch_merge_input = EXTRACT_MARKERS.out.grm_markers
+        .map { meta, plink -> [groupKey(meta.population, n_chr), plink] }
+        .groupTuple()
+        .map { population, plinks ->
+            def pop = population.toString()
+            [[id: pop, population: pop], plinks.flatten()]
+        }
+
+    MERGE_GRM_MARKERS(ch_merge_input)
+    MERGE_GRM_MARKERS.out.grm_markers.view()
 }

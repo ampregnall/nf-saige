@@ -95,5 +95,14 @@ workflow {
             def pop = population.toString()
             [[id: pop, population: pop], prune_ins, acounts]
         }
+
+    // Pool per population: LD-pruned SNPs + variance-ratio markers to extract
     SELECT_GRM_MARKERS(ch_markers)
+
+    // Surface WARNING lines from each population's summary in the run log
+    SELECT_GRM_MARKERS.out.summary.subscribe { meta, summary ->
+        summary.readLines()
+            .findAll { line -> line.startsWith('WARNING') }
+            .each { line -> log.warn "SELECT_GRM_MARKERS (${meta.id}): ${line.tokenize('\t')[1]}" }
+    }
 }

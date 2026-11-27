@@ -1,32 +1,91 @@
+/*
+ * SELECT_GRM_MARKERS
+ * For one population, pools the per-chromosome outputs of LD_PRUNE and builds the
+ * list of variants for the step 0 / step 1 marker set:
+ *   - every LD-pruned common SNP (GRM markers), plus
+ *   - up to params.vr_n_markers random non-pruned variants per SAIGE MAC category
+ *     (variance-ratio markers; createSparseGRM.R ignores them via --minMAFforGRM).
+ *
+ * Input:  [ meta, [<id>.prune.in ...], [<id>.acount ...] ]   meta: id, population
+ * Output: [ meta, <id>.extract.txt ]    variant IDs to extract from each chromosome
+ *         [ meta, <id>.summary.tsv ]    counts, plus WARNING lines if anything looks off
+ */
+
 process SELECT_GRM_MARKERS {
     tag "${meta.id}"
-    label 'process_plink'
+    label 'process_small'
     container "quay.io/biocontainers/plink2:2.0.0a7.post13--hea6131b_0"
 
     input:
         tuple val(meta), path(prune_ins), path(acounts)
-    
+
     output:
-         tuple val(meta), path("extract.txt"), emit: markers
+        tuple val(meta), path("${prefix}.extract.txt"), emit: markers
+        tuple val(meta), path("${prefix}.summary.tsv"), emit: summary
 
     script:
+    prefix = task.ext.prefix ?: "${meta.id}"
+    // Accept '10,20.5' or a YAML list [10, 20.5]
+    def mac_lower = [params.vr_mac_min_exclude].flatten().join(',')
+    def mac_upper = [params.vr_mac_max_include].flatten().join(',')
+    def n_cat     = mac_lower.tokenize(',').size()
+    def n_vr      = params.vr_n_markers
     """
-    awk 'FNR==1 && NR!=1 {next} {print}' *.acount > combined.acount
-    cat ${prune_ins} > all.prune.in
-    
-    awk 'NR==1{for(i=1;i<=NF;i++){if(\$i=="ID")id=i; if(\$i=="ALT_CTS")ac=i; if(\$i=="OBS_CT")ob=i}; next}
-         {
-         mac=\$ac; if(\$ob-\$ac<mac) mac=\$ob-\$ac;
-         if(mac>=10 && mac<=20) print \$id > "mac10_20.txt";
-         else if(mac>20)        print \$id > "mac20plus.txt"
-         }' "combined.acount"
-    
-    shuf -n "${params.grm_n_rare_markers}" --random-source=<(yes) "mac10_20.txt"  > "rare_sel.txt" || true
-    grep -vxFf "all.prune.in" "mac20plus.txt" | shuf -n "${params.grm_n_rare_markers}" --random-source=<(yes) >> "rare_sel.txt" || true
-    cat "all.prune.in" "rare_sel.txt" | sort -u > "extract.txt"
+    # Pool the per-chromosome lists (one header kept from the .acount files)
+    cat ${prune_ins} > pruned.txt
+    awk 'FNR == 1 && NR != 1 { next } { print }' ${acounts} > pooled.acount
+
+    # Assign every non-pruned variant to a SAIGE MAC category:
+    #   category k: MAC > lower[k] and MAC <= upper[k] (the last category has no upper bound)
+    # Columns are found by name; plink2 versions differ in .acount layout.
+    for k in \$(seq 1 ${n_cat}); do : > mac_cat\${k}.txt; done
+    awk -v lower="${mac_lower}" -v upper="${mac_upper}" '
+        BEGIN    { n_lo = split(lower, lo, ","); n_up = split(upper, up, ",") }
+        FNR == NR { pruned[\$1] = 1; next }
+        FNR == 1 {
+            for (i = 1; i <= NF; i++) { if (\$i == "ID") id = i; if (\$i == "ALT_CTS") ac = i; if (\$i == "OBS_CT") ob = i }
+            next
+        }
+        (\$id in pruned) { next }
+        {
+            mac = \$ac; if (\$ob - \$ac < mac) mac = \$ob - \$ac
+            for (k = 1; k <= n_lo; k++) {
+                if (mac > lo[k] && (k > n_up || mac <= up[k])) { print \$id > ("mac_cat" k ".txt"); break }
+            }
+        }' pruned.txt pooled.acount
+
+    # Up to ${n_vr} random markers per category
+    for k in \$(seq 1 ${n_cat}); do
+        shuf -n ${n_vr} --random-source=<(yes) mac_cat\${k}.txt > mac_cat\${k}.selected.txt || true
+    done
+
+    cat pruned.txt mac_cat*.selected.txt | sort -u > ${prefix}.extract.txt
+
+    # Summary, with WARNING lines that the workflow reports via log.warn
+    n_pruned=\$(wc -l < pruned.txt)
+    {
+        printf 'population\\t%s\\n' "${meta.population}"
+        printf 'n_pruned_common\\t%s\\n' "\$n_pruned"
+        for k in \$(seq 1 ${n_cat}); do
+            n_avail=\$(wc -l < mac_cat\${k}.txt)
+            n_sel=\$(wc -l < mac_cat\${k}.selected.txt)
+            printf 'mac_cat%s_available\\t%s\\n' "\$k" "\$n_avail"
+            printf 'mac_cat%s_selected\\t%s\\n' "\$k" "\$n_sel"
+            if [ "\$n_sel" -lt ${n_vr} ]; then
+                printf 'WARNING\\tMAC category %s: %s of %s variance-ratio markers selected (%s available)\\n' "\$k" "\$n_sel" "${n_vr}" "\$n_avail"
+            fi
+        done
+        printf 'n_extract\\t%s\\n' "\$(wc -l < ${prefix}.extract.txt)"
+        if [ "\$n_pruned" -lt ${params.prune_min_snps} ]; then
+            printf 'WARNING\\t%s pruned common SNPs (< %s); consider a higher --prune_r2\\n' "\$n_pruned" "${params.prune_min_snps}"
+        fi
+    } > ${prefix}.summary.tsv
     """
+
     stub:
+    prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch extract.txt
+    touch ${prefix}.extract.txt
+    printf 'population\\t%s\\n' "${meta.population}" > ${prefix}.summary.tsv
     """
 }

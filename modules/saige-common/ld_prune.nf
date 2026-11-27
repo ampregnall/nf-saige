@@ -37,6 +37,7 @@ process LD_PRUNE {
         ${memory} \\
         --maf ${params.prune_maf} \\
         --indep-pairwise 50 5 ${params.prune_r2} \\
+        --nonfounders \\
         --out ${prefix}_prune
 
     mv ${prefix}_prune.prune.in ${prefix}.prune.in

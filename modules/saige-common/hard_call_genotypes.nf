@@ -40,6 +40,7 @@ process HARDCALL_GENOTYPES {
         --rm-dup exclude-all \\
         --geno ${params.qc_geno} \\
         --hwe ${params.qc_hwe} \\
+        --nonfounders \\
         --make-bed \\
         --out ${prefix}
     """

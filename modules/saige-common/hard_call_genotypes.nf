@@ -32,9 +32,12 @@ process HARDCALL_GENOTYPES {
         --threads ${task.cpus} \\
         ${memory} \\
         --keep ${meta.population}.keep.txt \\
-        --set-all-var-ids '@:#:\$r:\$a' \\
         --autosome \\
-        --snps-only \\
+        --snps-only just-acgt \\
+        --max-alleles 2 \\
+        --set-all-var-ids '@:#:\$r:\$a' \\
+        --new-id-max-allele-len 1000 truncate \\
+        --rm-dup exclude-all \\
         --geno ${params.qc_geno} \\
         --hwe ${params.qc_hwe} \\
         --make-bed \\

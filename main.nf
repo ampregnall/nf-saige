@@ -18,7 +18,7 @@ nextflow.enable.dsl = 2
 include { HARDCALL_GENOTYPES } from './modules/saige-common/hard_call_genotypes'
 include { SAIGE_SPARSE_GRM   } from './modules/saige-common/step0_sparse_grm'
 include { LD_PRUNE           } from './modules/saige-common/ld_prune'
-
+include { SELECT_GRM_MARKERS } from './modules/saige-common/select_markers'
 def plinkFiles(String prefix) {
     ['bed', 'bim', 'fam'].collect { ext -> file("${prefix}.${ext}", checkIfExists: true) }
 }
@@ -82,5 +82,18 @@ workflow {
 
     // LD pruning and allele counts per population x chromosome
     LD_PRUNE(ch_hardcalled)
-    LD_PRUNE.out.markers.view()
+
+    // How many chromosome files each population should wait for
+    def n_chr = paramList(params.chromosomes).size()
+
+    ch_markers = LD_PRUNE.out.markers
+        .map { meta, prune_in, acount ->
+            [groupKey(meta.population, n_chr), prune_in, acount]
+        }
+        .groupTuple(sort: { a, b -> a.name <=> b.name })
+        .map { population, prune_ins, acounts ->
+            def pop = population.toString()
+            [[id: pop, population: pop], prune_ins, acounts]
+        }
+    SELECT_GRM_MARKERS(ch_markers)
 }

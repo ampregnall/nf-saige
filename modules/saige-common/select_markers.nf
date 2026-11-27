@@ -14,7 +14,7 @@
 process SELECT_GRM_MARKERS {
     tag "${meta.id}"
     label 'process_small'
-    container "quay.io/biocontainers/plink2:2.0.0a7.post13--hea6131b_0"
+    container "${params.plink2_container}"
 
     input:
         tuple val(meta), path(prune_ins), path(acounts)
@@ -54,9 +54,10 @@ process SELECT_GRM_MARKERS {
             }
         }' pruned.txt pooled.acount
 
-    # Up to ${n_vr} random markers per category
+    # Up to ${n_vr} random markers per category. --random-source makes the choice reproducible
+    # (needs GNU shuf; BusyBox-based images lack it). An empty category is fine; any other error fails.
     for k in \$(seq 1 ${n_cat}); do
-        shuf -n ${n_vr} --random-source=<(yes) mac_cat\${k}.txt > mac_cat\${k}.selected.txt || true
+        shuf -n ${n_vr} --random-source=<(yes) mac_cat\${k}.txt > mac_cat\${k}.selected.txt
     done
 
     cat pruned.txt mac_cat*.selected.txt | sort -u > ${prefix}.extract.txt

@@ -10,7 +10,7 @@
 process HARDCALL_GENOTYPES {
     tag "${meta.id}"
     label 'process_plink'
-    container "quay.io/biocontainers/plink2:2.0.0a7.post13--hea6131b_0"
+    container "${params.plink2_container}"
 
     input:
         tuple val(meta), path(plink_files)

@@ -19,6 +19,8 @@ include { HARDCALL_GENOTYPES } from './modules/saige-common/hard_call_genotypes'
 include { SAIGE_SPARSE_GRM   } from './modules/saige-common/step0_sparse_grm'
 include { LD_PRUNE           } from './modules/saige-common/ld_prune'
 include { SELECT_GRM_MARKERS } from './modules/saige-common/select_markers'
+include { EXTRACT_MARKERS } from './modules/saige-common/extract_markers'
+
 def plinkFiles(String prefix) {
     ['bed', 'bim', 'fam'].collect { ext -> file("${prefix}.${ext}", checkIfExists: true) }
 }
@@ -105,4 +107,17 @@ workflow {
             .findAll { line -> line.startsWith('WARNING') }
             .each { line -> log.warn "SELECT_GRM_MARKERS (${meta.id}): ${line.tokenize('\t')[1]}" }
     }
+    // [id:AFR, population:AFR]
+    ch_markers_keyed  = SELECT_GRM_MARKERS.out.markers
+        .map  { meta, file -> [ meta.population, file ] }
+
+    ch_hardcalled_keyed = ch_hardcalled
+        .map { meta, plink -> [meta.population, meta, plink] }
+
+    ch_merge = ch_hardcalled_keyed
+        .combine(ch_markers_keyed, by: 0)
+        .map { _population, meta, plink, markers -> [ meta, plink, markers ] }
+    
+    EXTRACT_MARKERS(ch_merge)
+
 }

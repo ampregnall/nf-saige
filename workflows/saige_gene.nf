@@ -21,6 +21,7 @@ workflow SAIGE_GENE {
         ch_pheno           // value channel: FID, IID, POP columns
         ch_populations     // one population label per item
         n_chr
+        ch_phenotypes // list of phenotypes
 
     main:
         PREPARE_GRM(ch_grm_genotypes, ch_pheno, ch_populations, n_chr)
@@ -28,12 +29,13 @@ workflow SAIGE_GENE {
         //PREPARE_GRM.out.sparse_grm.view()
         ch_null_model = PREPARE_GRM.out.sparse_grm
             .join(PREPARE_GRM.out.grm_markers)
-            .combine(ch_pheno)
+            .combine(ch_phenotypes)
+            .view()
         
-        RUN_NULL_MODEL(ch_null_model)
+        //RUN_NULL_MODEL(ch_null_model)
 
     emit:
         grm_markers = PREPARE_GRM.out.grm_markers
         sparse_grm  = PREPARE_GRM.out.sparse_grm
-        null_model = RUN_NULL_MODEL.out.null_model
+        //null_model = RUN_NULL_MODEL.out.null_model
 }

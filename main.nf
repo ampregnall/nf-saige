@@ -65,6 +65,11 @@ workflow {
     ch_pheno = channel.value(file(params.input, checkIfExists: true))
 
     ch_populations = channel.fromList(paramList(params.populations))
+    ch_phenotypes = channel
+        .fromPath(params.phenotypes)
+        .splitText()
+        .map { it.trim() }
+        .filter { it }
 
     // GRM marker source, one PLINK fileset per chromosome: params.grm_genotypes is a prefix
     // template with {chr}. Files are checked here, before any task starts.
@@ -75,6 +80,6 @@ workflow {
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 
     if ('gene' in analyses) {
-        SAIGE_GENE(ch_grm_genotypes, ch_pheno, ch_populations, chromosomes.size())
+        SAIGE_GENE(ch_grm_genotypes, ch_pheno, ch_populations, chromosomes.size(), ch_phenotypes)
     }
 }

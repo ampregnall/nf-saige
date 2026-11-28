@@ -4,7 +4,7 @@ process RUN_NULL_MODEL {
     container "${params.saige_container}"
 
     input:
-         tuple val(meta), path(sparse_grm), path(sparse_grm_samples), path(plink_files), path(pheno_file) 
+         tuple val(meta), path(sparse_grm), path(sparse_grm_samples), path(plink_files), path(pheno_file), val(phenotype) 
     
     output:
         tuple val(meta), path("${prefix}.rda"), emit: null_model
@@ -19,7 +19,7 @@ process RUN_NULL_MODEL {
         --plinkFile=${bfile}       \\
         --useSparseGRMtoFitNULL=TRUE    \\
         --phenoFile=${pheno_file} \\
-        --phenoCol=bin_pheno \\
+        --phenoCol=${phenotype} \\
         --covarColList=sex \\
         --sampleIDColinphenoFile=IID \\
         --traitType=binary        \\

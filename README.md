@@ -1,51 +1,114 @@
-# nf-biobank-assoc
+# nf-saige
 
-Cohort-agnostic association pipeline for biobank data, built one SAIGE-GENE+ stage at a time.
-The same code runs in All of Us, PMBB and later UK Biobank. Only the config profile changes.
+Cohort-agnostic association pipeline for biobank data, starting with SAIGE-GENE+ rare-variant tests.
+The same code is meant to run in All of Us, PMBB and later UK Biobank, with a config profile for each.
 
-Phenotype extraction stays in each project repo. This pipeline starts from standard inputs:
-genotypes, a phenotype table and group files (see `docs/contract.md`).
+Phenotype extraction stays in each project repo. This pipeline starts from genotypes and a
+phenotype table. Input formats and stage outputs are described in [`docs/contract.md`](docs/contract.md).
 
 ## Status
 
 | Stage | Status |
 | --- | --- |
-| smoke test | ready |
-| step 0: sparse GRM | ready |
-| step 1: null model | next |
-| step 2: gene tests | planned |
-| export filter (cells under 20) | planned |
+| GRM marker selection, per population | working |
+| Step 0: sparse GRM, per population | working |
+| Step 1: null models | in progress: the module exists, but its call in `workflows/saige_gene.nf` is turned off |
+| Covariates and trait type per phenotype | planned (step 1 is hard-coded to `sex` and `binary`) |
+| Sex-stratified analyses | planned (see [requirements](docs/contract.md#sex-stratified-analyses-planned)) |
+| Input checks | planned (only file existence is checked, and not for the phenotype list) |
+| Step 2: set-based tests | planned |
+| Step 3: LD matrices for META-SAIGE | planned |
+| Export filter (cells under 20) | planned |
+| GWAS | planned (`--analysis gwas` stops with an error) |
 
-## Running in All of Us (Researcher Workbench 2.0)
+`modules/smoke.nf` is not connected to `main.nf`, so there is currently no smoke test to run.
 
-1. **Mirror the SAIGE container** to an Artifact Registry repository in your workspace project,
-   then set `docker.registry` in `conf/aou.config`.
-2. **Fill in** the `FILL` values in `conf/aou.config` (bucket, project ID) and copy
-   `params/aou.example.yaml` to `params/aou.yaml`.
-3. **Create the workflow** in the Workbench web UI from this Git repository.
-   Workbench requires Git-hosted workflows to be added through the UI.
-4. **Run the smoke test:** `-profile aou`, `run: smoke`. Check `results/<cohort>/smoke/smoke_report.txt`
-   for sample and variant counts and the SAIGE version.
-5. **Run step 0:** set `run: grm` and launch. This is the long job; start it as soon as the smoke test passes.
+## What runs today
 
-## Step 0 input
+`--analysis gene` (the default) does the following for each population:
 
-Step 0 needs a PLINK fileset of LD-pruned, common (MAF ≥ 1%), high-quality autosomal variants
-in the samples you will analyze. Build it once per cohort and ancestry, for example:
+1. Keeps that population's samples and applies variant QC, per chromosome.
+2. Selects LD-pruned common SNPs for the GRM, plus markers in each minor allele count (MAC)
+   category for the step 1 variance ratios.
+3. Merges the selected markers across chromosomes.
+4. Builds the sparse GRM (SAIGE step 0).
+
+The pipeline does its own QC and LD pruning. **Do not LD-prune the input genotypes or remove rare
+variants:** the variance-ratio markers include variants with a MAC just above 10.
+
+## Main parameters
+
+| Parameter | Meaning |
+| --- | --- |
+| `--input` | Phenotype table |
+| `--phenotypes` | Text file with one phenotype column name per line |
+| `--grm_genotypes` | PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
+| `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
+| `--chromosomes` | Chromosomes to use, e.g. `1-22` or `21,22` |
+| `--cohort` | Cohort name used in output paths |
+| `--outdir` | Output directory |
+
+QC, pruning, variance-ratio and GRM settings are in `nextflow.config`. The defaults for `input`,
+`phenotypes` and `grm_genotypes` point to local test files that are not in this repository, so set all
+three for real data. `grm_plink`, `sparse_grm` and `sparse_grm_ids` are placeholders and have no effect.
+
+**Caching:** the phenotype table is an input to the first GRM process. Until the GRM has its own
+sample file, editing the table can make `-resume` rerun the GRM steps.
+
+## Running on your own data
 
 ```bash
-plink2 --bfile <genotypes> --keep <samples.txt> \
-  --autosome --maf 0.01 --geno 0.05 --hwe 1e-6 \
-  --indep-pairwise 500 50 0.2 --out pruned
-plink2 --bfile <genotypes> --keep <samples.txt> \
-  --extract pruned.prune.in --make-bed --out <cohort>_pruned
+nextflow run main.nf \
+    -profile <profile> \
+    --cohort my_cohort \
+    --input phenotypes.tsv \
+    --phenotypes phenotype_names.txt \
+    --grm_genotypes '/data/cohort_chr{chr}' \
+    --populations EUR,AFR \
+    --chromosomes 1-22 \
+    --outdir results
 ```
+
+Quote the `{chr}` path so the shell does not change it. Add `-resume` to reuse completed tasks.
+
+| Profile | Use |
+| --- | --- |
+| `local` | Docker on a laptop; defaults to chromosomes 21 and 22 |
+| `aou` | All of Us Researcher Workbench 2.0 (Verily Workbench); has `FILL` values |
+| `aou_batch` | Google Batch from an All of Us Jupyter terminal; reads settings from the environment |
+| `pmbb` | Placeholder for the Penn LPC cluster; has `FILL` values |
+| `test` | Small resource requests; does not include a complete test dataset |
+
+## Running in All of Us
+
+1. Copy `params/aou.example.yaml` to `params/aou.yaml` and replace the `FILL` values.
+   Git ignores `params/aou.yaml`.
+2. Set up one of these profiles:
+   - **`aou`:** fill in `conf/aou.config` and follow its notes on mirroring containers. The pipeline
+     uses both the SAIGE and plink2 images. Workbench requires workflows from Git to be added in its web UI.
+   - **`aou_batch`:** run from a Workbench Jupyter terminal. `conf/aou_batch.config` sets the container
+     paths and lists the environment variables it needs.
+3. Start with one or two chromosomes before running the full set, for example from a terminal:
+
+```bash
+nextflow run main.nf -profile aou_batch -params-file params/aou.yaml --chromosomes 21,22
+```
+
+This repository is public. Do not commit participant data, workspace bucket paths or project IDs.
 
 ## Testing locally
 
+The test data in `assets/test/` is not tracked by Git, so these commands will not work from a fresh
+clone. You need the chr21 and chr22 PLINK files (`1kg_hg38_chr{chr}`), `dummy_pheno.tsv` and
+`phenotypes.txt`.
+
 ```bash
-nextflow run main.nf -profile test -stub-run --run smoke
-nextflow run main.nf -profile test -stub-run --run grm
+# Check the workflow wiring without running the tools
+nextflow run main.nf -profile local -stub-run
+
+# Run the current stages with Docker
+nextflow run main.nf -profile local -resume
 ```
 
-`-stub-run` checks the wiring without running SAIGE.
+Stub runs do not check the data or fit any models. Neither command runs step 1 while its call is
+turned off.

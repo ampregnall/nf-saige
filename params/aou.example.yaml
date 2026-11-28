@@ -1,12 +1,24 @@
-# Example params for All of Us. Copy to params/aou.yaml and fill in.
-# Use with:  nextflow run main.nf -profile aou -params-file params/aou.yaml
+# Example params for All of Us. Copy to params/aou.yaml (ignored by Git) and replace the FILL values.
+# Use with:  nextflow run main.nf -profile aou_batch -params-file params/aou.yaml
+# (or -profile aou in Workbench). Input formats are described in docs/contract.md.
 
-cohort: aou_v8_eur        # used in output paths; include CDR version and ancestry
-run: smoke                # smoke first, then grm
+analysis: gene
+cohort: aou_v8            # used in output paths; include the CDR version
 
-# PLINK prefix (no extension) of LD-pruned, common, high-quality autosomal variants.
-# Build this once from the All of Us array or ACAF callset (see README, "Step 0 input").
-grm_plink: gs://FILL-workspace-bucket/genotypes/aou_v8_pruned
+# Tab-delimited table with FID, IID, POP, phenotypes and covariates.
+# Code sex as 1 = female, 0 = male (SAIGE's defaults, not PLINK coding).
+input: gs://FILL-workspace-bucket/phenotypes/phenotypes.tsv
+
+# One phenotype column name per line, with no header
+phenotypes: gs://FILL-workspace-bucket/phenotypes/phenotype_names.txt
+
+# Must exactly match the labels in the POP column
+populations: FILL-population-labels   # comma-separated, e.g. EUR,AFR
+
+# PLINK 1 prefix: one .bed/.bim/.fam set per chromosome. {chr} is replaced by the chromosome.
+# Include rare variants and do not LD-prune; the pipeline does its own QC and pruning.
+grm_genotypes: "gs://FILL-workspace-bucket/genotypes/aou_v8_chr{chr}"
+chromosomes: "1-22"
 
 grm_n_markers: 5000
 grm_relatedness_cutoff: 0.05

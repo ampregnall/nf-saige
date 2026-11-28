@@ -12,6 +12,7 @@
  */
 
 include { PREPARE_GRM } from '../subworkflows/local/prepare_grm'
+include { RUN_NULL_MODEL } from '../modules/local/saige/step1_null_model'
 
 workflow SAIGE_GENE {
 
@@ -24,7 +25,15 @@ workflow SAIGE_GENE {
     main:
         PREPARE_GRM(ch_grm_genotypes, ch_pheno, ch_populations, n_chr)
 
+        //PREPARE_GRM.out.sparse_grm.view()
+        ch_null_model = PREPARE_GRM.out.sparse_grm
+            .join(PREPARE_GRM.out.grm_markers)
+            .combine(ch_pheno)
+        
+        RUN_NULL_MODEL(ch_null_model)
+
     emit:
         grm_markers = PREPARE_GRM.out.grm_markers
         sparse_grm  = PREPARE_GRM.out.sparse_grm
+        null_model = RUN_NULL_MODEL.out.null_model
 }

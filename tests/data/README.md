@@ -35,23 +35,21 @@ the phenotypes are simulated with no genetic effects, and the variants are not a
 
 ## Running the pipeline
 
-From the repository root, with Docker:
+From the repository root:
 
 ```bash
-nextflow run main.nf -profile local \
-    --cohort small \
-    --input tests/data/phenotypes.tsv \
-    --phenotypes tests/data/phenotype_names.txt \
-    --grm_genotypes 'tests/data/test_chr{chr}' \
-    --populations AFR,EUR \
-    --chromosomes 21,22 \
-    --grm_n_markers 1000 \
-    --vr_n_markers 500 \
-    --prune_min_snps 1000
+# Check the workflow wiring without running the tools
+nextflow run main.nf -profile test -stub-run
+
+# Run the current stages with Docker
+nextflow run main.nf -profile local,test
 ```
 
-The last three settings are for this small dataset only. Add `-stub-run` to check only the workflow
-wiring. The `test` profile does not use this dataset yet, and step 1 is not run by the workflow yet.
+Use `local,test` in that order. `test,local` uses the larger local dataset with the small dataset's
+marker settings.
+
+The `test` profile sets the inputs and lower marker counts for this small dataset. Do not use those
+marker counts for real analyses. Step 1 is not run by the workflow yet.
 
 SAIGE 1.3.6 step 1 was also run directly on all 24 combinations of population, sex group (all, female,
 male) and trait, adjusting for `sex`, `age`, `site`, `PC1` and `PC2`. All 24 models ran, with at least

@@ -53,6 +53,12 @@ workflow {
         error "--analysis gwas is not implemented yet"
     }
 
+    // Report every missing input at once, before any of them is used
+    def missing = ['input', 'phenotypes', 'grm_genotypes'].findAll { name -> !params[name] }
+    if (missing) {
+        error "Missing required parameter(s): ${missing.collect { name -> "--${name}" }.join(', ')}. See docs/contract.md"
+    }
+
     log.info """
     nf-saige
     ================
@@ -66,7 +72,7 @@ workflow {
 
     ch_populations = channel.fromList(paramList(params.populations))
     ch_phenotypes = channel
-        .fromPath(params.phenotypes)
+        .fromPath(params.phenotypes, checkIfExists: true)
         .splitText()
         .map { it.trim() }
         .filter { it }

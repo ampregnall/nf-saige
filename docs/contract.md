@@ -1,7 +1,22 @@
 # Stage contract
 
 This file describes the pipeline's inputs and outputs. Anything marked **planned** is not available yet.
-There is currently no way to supply outputs from an earlier run as inputs; use `-resume` to reuse tasks.
+`--input`, `--phenotypes` and `--grm_genotypes` are required. The `local` and `test` profiles set them to
+test data.
+
+## Reusing a GRM (planned)
+
+There is currently no way to supply outputs from an earlier run; use `-resume` to reuse tasks. These
+parameters are reserved for this and **have no effect yet**:
+
+| Parameter | File | Needed by |
+| --- | --- | --- |
+| `grm_plink` | Merged GRM and variance-ratio markers (PLINK prefix) | Step 1 |
+| `sparse_grm` | Sparse GRM (`.mtx`) | Steps 1 and 2 |
+| `sparse_grm_ids` | Sample IDs for the sparse GRM | Steps 1 and 2 |
+
+In a normal run, `PREPARE_GRM` creates these files, and channels will pass them to later steps. To reuse
+them, each population will need its own matching set, so one path per parameter will not be enough.
 
 ## Stages
 

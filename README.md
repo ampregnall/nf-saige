@@ -15,13 +15,11 @@ phenotype table. Input formats and stage outputs are described in [`docs/contrac
 | Step 1: null models | in progress: the module exists, but its call in `workflows/saige_gene.nf` is turned off |
 | Covariates and trait type per phenotype | planned (step 1 is hard-coded to `sex` and `binary`) |
 | Sex-stratified analyses | planned (see [requirements](docs/contract.md#sex-stratified-analyses-planned)) |
-| Input checks | planned (only file existence is checked, and not for the phenotype list) |
+| Input checks | required inputs and file existence are checked; content checks are planned |
 | Step 2: set-based tests | planned |
 | Step 3: LD matrices for META-SAIGE | planned |
 | Export filter (cells under 20) | planned |
 | GWAS | planned (`--analysis gwas` stops with an error) |
-
-`modules/smoke.nf` is not connected to `main.nf`, so there is currently no smoke test to run.
 
 ## What runs today
 
@@ -40,17 +38,20 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 
 | Parameter | Meaning |
 | --- | --- |
-| `--input` | Phenotype table |
-| `--phenotypes` | Text file with one phenotype column name per line |
-| `--grm_genotypes` | PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
+| `--input` | **Required.** Phenotype table |
+| `--phenotypes` | **Required.** Text file with one phenotype column name per line |
+| `--grm_genotypes` | **Required.** PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
 | `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
 | `--chromosomes` | Chromosomes to use, e.g. `1-22` or `21,22` |
 | `--cohort` | Cohort name used in output paths |
 | `--outdir` | Output directory |
 
-QC, pruning, variance-ratio and GRM settings are in `nextflow.config`. The defaults for `input`,
-`phenotypes` and `grm_genotypes` point to local test files that are not in this repository, so set all
-three for real data. `grm_plink`, `sparse_grm` and `sparse_grm_ids` are placeholders and have no effect.
+QC, pruning, variance-ratio and GRM settings are in `nextflow.config`. The three required inputs have
+no default, but the `local` and `test` profiles set them to test data. **When using `local` with your
+own data, set all three inputs, `--populations` and `--chromosomes`.**
+
+`grm_plink`, `sparse_grm` and `sparse_grm_ids` are reserved for reusing an existing GRM and **have no
+effect yet**. In a normal run, the pipeline builds these files and will pass them to later steps itself.
 
 **Caching:** the phenotype table is an input to the first GRM process. Until the GRM has its own
 sample file, editing the table can make `-resume` rerun the GRM steps.
@@ -73,11 +74,11 @@ Quote the `{chr}` path so the shell does not change it. Add `-resume` to reuse c
 
 | Profile | Use |
 | --- | --- |
-| `local` | Docker on a laptop; defaults to chromosomes 21 and 22 |
+| `local` | Docker on a laptop; defaults to the larger local test data (chromosomes 21 and 22) |
 | `aou` | All of Us Researcher Workbench 2.0 (Verily Workbench); has `FILL` values |
 | `aou_batch` | Google Batch from an All of Us Jupyter terminal; reads settings from the environment |
 | `pmbb` | Placeholder for the Penn LPC cluster; has `FILL` values |
-| `test` | Small resource requests; does not include a complete test dataset |
+| `test` | Small tracked dataset and resource requests. Add `-stub-run`, or use `-profile local,test` to run with Docker |
 
 ## Running in All of Us
 
@@ -98,8 +99,19 @@ This repository is public. Do not commit participant data, workspace bucket path
 
 ## Testing locally
 
-For quick tests, use the small public dataset in [`tests/data`](tests/data/README.md), which includes
-the command to run it.
+These commands use the small public dataset in [`tests/data`](tests/data/README.md) and work from a
+fresh clone:
+
+```bash
+# Check the workflow wiring without running the tools
+nextflow run main.nf -profile test -stub-run
+
+# Run the current stages with Docker
+nextflow run main.nf -profile local,test
+```
+
+Use `local,test` in that order. `test,local` uses the larger local dataset with the small dataset's
+marker settings.
 
 The commands below use the larger test data in `assets/test/`. Git does not track it, so they will not
 work from a fresh clone. You need the chr21 and chr22 PLINK files (`1kg_hg38_chr{chr}`), `dummy_pheno.tsv` and
@@ -113,5 +125,5 @@ nextflow run main.nf -profile local -stub-run
 nextflow run main.nf -profile local -resume
 ```
 
-Stub runs do not check the data or fit any models. Neither command runs step 1 while its call is
+Stub runs do not check the data or fit any models. None of these commands run step 1 while its call is
 turned off.

@@ -98,8 +98,11 @@ This repository is public. Do not commit participant data, workspace bucket path
 
 ## Testing locally
 
-The test data in `assets/test/` is not tracked by Git, so these commands will not work from a fresh
-clone. You need the chr21 and chr22 PLINK files (`1kg_hg38_chr{chr}`), `dummy_pheno.tsv` and
+For quick tests, use the small public dataset in [`tests/data`](tests/data/README.md), which includes
+the command to run it.
+
+The commands below use the larger test data in `assets/test/`. Git does not track it, so they will not
+work from a fresh clone. You need the chr21 and chr22 PLINK files (`1kg_hg38_chr{chr}`), `dummy_pheno.tsv` and
 `phenotypes.txt`.
 
 ```bash

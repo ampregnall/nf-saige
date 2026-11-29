@@ -1,0 +1,3 @@
+# Keep test data byte-for-byte: one file tests Windows line endings, and SHA256SUMS must match
+tests/data/** -text
+*.bed binary

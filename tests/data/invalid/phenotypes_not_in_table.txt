@@ -1,0 +1,2 @@
+bin_pheno1
+bin_pheno3

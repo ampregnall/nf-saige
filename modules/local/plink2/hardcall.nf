@@ -3,7 +3,7 @@
  * Subsets one chromosome's PLINK fileset to one population and applies variant QC.
  *
  * Input:  [ meta, [bed, bim, fam] ]   meta: id, cohort, population, chromosome
- *         pheno                       table with FID, IID and POP columns (shared by all tasks)
+ *         samples                     tab-delimited, with FID, IID and POP columns (shared by all tasks)
  * Output: [ meta, [<id>.bed, <id>.bim, <id>.fam] ]
  */
 
@@ -14,7 +14,7 @@ process HARDCALL_GENOTYPES {
 
     input:
         tuple val(meta), path(plink_files)
-        path pheno
+        path samples
 
     output:
         tuple val(meta), path("${prefix}.{bed,bim,fam}"), emit: plink
@@ -26,7 +26,28 @@ process HARDCALL_GENOTYPES {
     // Give plink2 ~90% of the task memory; it needs some headroom beyond its main workspace
     def memory = task.memory ? "--memory ${(task.memory.toMega() * 0.9) as long}" : ''
     """
-    awk -F'\\t' 'NR == 1 { for (i=1; i<=NF; i++) col[\$i]=i; next } \$col["POP"] == "${meta.population}" { print \$col["FID"] "\\t" \$col["IID"] }' ${pheno} > ${meta.population}.keep.txt
+    # Windows line endings are removed. Stop if a column is missing or no samples match, because
+    # plink2's own error for an empty keep list does not show the cause.
+    awk -F'\\t' -v pop="${meta.population}" '
+        { sub(/\\r\$/, "") }
+        NR == 1 {
+            for (i = 1; i <= NF; i++) col[\$i] = i
+            n_req = split("FID IID POP", req, " ")
+            for (i = 1; i <= n_req; i++) if (!(req[i] in col)) missing = missing " " req[i]
+            if (missing != "") exit
+            next
+        }
+        \$col["POP"] == pop { print \$col["FID"] "\\t" \$col["IID"]; n++ }
+        END {
+            if (missing != "") {
+                print "ERROR: ${samples}: missing column(s):" missing ". The file must be tab-delimited with a header" > "/dev/stderr"
+                exit 1
+            }
+            if (!n) {
+                print "ERROR: ${samples}: no samples with POP = " pop ". Check --populations" > "/dev/stderr"
+                exit 1
+            }
+        }' ${samples} > ${meta.population}.keep.txt
 
     plink2 --bfile ${bfile} \\
         --threads ${task.cpus} \\

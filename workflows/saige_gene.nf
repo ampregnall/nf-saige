@@ -3,12 +3,14 @@
  * Rare-variant set-based tests with SAIGE-GENE+, plus LD matrices for META-SAIGE.
  *
  *   PREPARE_GRM   marker sets + sparse GRM per population      (shared with GWAS)
- *   step 1        null model per phenotype x population         (to do)
+ *   step 1        null model per phenotype x population
  *   step 2        set-based tests on exome data, per chromosome (to do)
  *   step 3        LD matrices for META-SAIGE                    (to do)
  *
  * take:  see PREPARE_GRM
+ *        ch_pheno_file and ch_phenotypes are only used by step 1
  * emit:  grm_markers, sparse_grm (from PREPARE_GRM)
+ *        null_model  [ meta, <id>.rda, <id>.varianceRatio.txt ]   meta adds: phenotype
  */
 
 include { PREPARE_GRM } from '../subworkflows/local/prepare_grm'
@@ -18,11 +20,11 @@ workflow SAIGE_GENE {
 
     take:
         ch_grm_genotypes   // [ chr, [bed, bim, fam] ]
-        ch_samples           // value channel: FID, IID, POP columns
+        ch_samples         // value channel: sample file with FID, IID and POP columns
         ch_populations     // one population label per item
         n_chr
-        ch_pheno_file // phenotype file
-        ch_phenotypes // list of phenotypes with covariates
+        ch_pheno_file      // value channel: phenotype table, with covariates
+        ch_phenotypes      // one phenotype column name per item
         cohort        // cohort name, added to every meta map
 
     main:

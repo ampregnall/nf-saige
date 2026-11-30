@@ -3,8 +3,8 @@
 Cohort-agnostic association pipeline for biobank data, starting with SAIGE-GENE+ rare-variant tests.
 The same code is meant to run in All of Us, PMBB and later UK Biobank, with a config profile for each.
 
-Phenotype extraction stays in each project repo. This pipeline starts from genotypes and a
-phenotype table. Input formats and stage outputs are described in [`docs/contract.md`](docs/contract.md).
+Phenotype extraction stays in each project repo. This pipeline starts from genotypes, a sample file
+and a phenotype table. Input formats and stage outputs are described in [`docs/contract.md`](docs/contract.md).
 
 ## Status
 
@@ -12,10 +12,10 @@ phenotype table. Input formats and stage outputs are described in [`docs/contrac
 | --- | --- |
 | GRM marker selection, per population | working |
 | Step 0: sparse GRM, per population | working |
-| Step 1: null models | in progress: the module exists, but its call in `workflows/saige_gene.nf` is turned off |
+| Step 1: null models, per population and phenotype | working for binary traits, with `sex` as the only covariate |
 | Covariates and trait type per phenotype | planned (step 1 is hard-coded to `sex` and `binary`) |
 | Sex-stratified analyses | planned (see [requirements](docs/contract.md#sex-stratified-analyses-planned)) |
-| Input checks | required inputs and file existence are checked; content checks are planned |
+| Input checks | required inputs and file existence are checked at launch, and sample file columns and populations in the first GRM step; other content checks are planned |
 | Step 2: set-based tests | planned |
 | Step 3: LD matrices for META-SAIGE | planned |
 | Export filter (cells under 20) | planned |
@@ -30,6 +30,7 @@ phenotype table. Input formats and stage outputs are described in [`docs/contrac
    category for the step 1 variance ratios.
 3. Merges the selected markers across chromosomes.
 4. Builds the sparse GRM (SAIGE step 0).
+5. Fits a null model for each phenotype (SAIGE step 1).
 
 The pipeline does its own QC and LD pruning. **Do not LD-prune the input genotypes or remove rare
 variants:** the variance-ratio markers include variants with a MAC just above 10.
@@ -38,7 +39,8 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 
 | Parameter | Meaning |
 | --- | --- |
-| `--input` | **Required.** Phenotype table |
+| `--samples` | **Required.** Sample file with `FID`, `IID` and `POP`, used by the GRM steps |
+| `--pheno_file` | **Required.** Phenotype table with `IID`, phenotypes and covariates, used from step 1 onward |
 | `--phenotypes` | **Required.** Text file with one phenotype column name per line |
 | `--grm_genotypes` | **Required.** PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
 | `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
@@ -46,15 +48,16 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--cohort` | Cohort name used in output paths, filenames and `meta`. Letters, numbers, `_`, `.` and `-` only |
 | `--outdir` | Output directory |
 
-QC, pruning, variance-ratio and GRM settings are in `nextflow.config`. The three required inputs have
+QC, pruning, variance-ratio and GRM settings are in `nextflow.config`. The four required inputs have
 no default, but the `local` and `test` profiles set them to test data. **When using `local` with your
-own data, set all three inputs, `--populations` and `--chromosomes`.**
+own data, set all four inputs, `--populations` and `--chromosomes`.**
 
 `grm_plink`, `sparse_grm` and `sparse_grm_ids` are reserved for reusing an existing GRM and **have no
 effect yet**. In a normal run, the pipeline builds these files and will pass them to later steps itself.
 
-**Caching:** the phenotype table is an input to the first GRM process. Until the GRM has its own
-sample file, editing the table can make `-resume` rerun the GRM steps.
+**Caching:** the GRM steps use `--samples`, not the phenotype table. With `-resume`, editing
+`--pheno_file` reruns every step 1 job but no GRM tasks. Changing the sample file reruns the GRM steps,
+so keep phenotypes and covariates out of it.
 
 ## Running on your own data
 
@@ -62,7 +65,8 @@ sample file, editing the table can make `-resume` rerun the GRM steps.
 nextflow run main.nf \
     -profile <profile> \
     --cohort my_cohort \
-    --input phenotypes.tsv \
+    --samples samples.tsv \
+    --pheno_file phenotypes.tsv \
     --phenotypes phenotype_names.txt \
     --grm_genotypes '/data/cohort_chr{chr}' \
     --populations EUR,AFR \
@@ -114,8 +118,8 @@ Use `local,test` in that order. `test,local` uses the larger local dataset with 
 marker settings.
 
 The commands below use the larger test data in `assets/test/`. Git does not track it, so they will not
-work from a fresh clone. You need the chr21 and chr22 PLINK files (`1kg_hg38_chr{chr}`), `dummy_pheno.tsv` and
-`phenotypes.txt`.
+work from a fresh clone. You need the chr21 and chr22 PLINK files (`1kg_hg38_chr{chr}`), `samples.txt`,
+`dummy_pheno.txt` and `phenotypes.txt`.
 
 ```bash
 # Check the workflow wiring without running the tools
@@ -125,5 +129,4 @@ nextflow run main.nf -profile local -stub-run
 nextflow run main.nf -profile local -resume
 ```
 
-Stub runs do not check the data or fit any models. None of these commands run step 1 while its call is
-turned off.
+Stub runs do not check the data or fit any models.

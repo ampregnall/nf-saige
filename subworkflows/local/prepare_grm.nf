@@ -10,7 +10,8 @@
  *   SAIGE_SPARSE_GRM   (pop)         step 0
  *
  * take:  ch_genotypes    [ chr, [bed, bim, fam] ]   one item per chromosome
- *        ch_pheno        value channel: table with FID, IID and POP columns
+ *        ch_samples      value channel: sample file with FID, IID and POP columns. Do not pass the
+ *                        phenotype table: every edit to it would rerun the GRM steps
  *        ch_populations  one population label per item
  *        n_chr           number of chromosomes (to release each population when complete)
  *        cohort          cohort name: meta.cohort, and the start of every meta.id
@@ -31,7 +32,7 @@ workflow PREPARE_GRM {
 
     take:
         ch_genotypes
-        ch_pheno
+        ch_samples
         ch_populations
         n_chr
         cohort
@@ -46,7 +47,7 @@ workflow PREPARE_GRM {
             }
 
         // Hard-call QC per population x chromosome
-        HARDCALL_GENOTYPES(ch_hardcall_input, ch_pheno)
+        HARDCALL_GENOTYPES(ch_hardcall_input, ch_samples)
         ch_hardcalled = HARDCALL_GENOTYPES.out.plink
 
         // LD pruning and allele counts per population x chromosome

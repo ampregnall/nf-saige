@@ -8,7 +8,8 @@ the phenotypes are simulated with no genetic effects, and the variants are not a
 | File | Contents |
 | --- | --- |
 | `test_chr{21,22}.{bed,bim,fam}` | 800 samples and 7,000 variants per chromosome |
-| `phenotypes.tsv` | Simulated phenotypes and covariates |
+| `samples.tsv` | `FID`, `IID` and `POP` for each sample, used by the GRM steps |
+| `phenotypes.tsv` | Simulated phenotypes and covariates, used by step 1 |
 | `phenotype_names.txt` | `bin_pheno1` and `bin_pheno2` (step 1 only supports binary traits for now) |
 | `invalid/` | Input files that each have one problem, for testing input checks |
 | `SHA256SUMS` | Checksums of the data files |
@@ -49,7 +50,7 @@ Use `local,test` in that order. `test,local` uses the larger local dataset with 
 marker settings.
 
 The `test` profile sets the inputs and lower marker counts for this small dataset. Do not use those
-marker counts for real analyses. Step 1 is not run by the workflow yet.
+marker counts for real analyses.
 
 SAIGE 1.3.6 step 1 was also run directly on all 24 combinations of population, sex group (all, female,
 male) and trait, adjusting for `sex`, `age`, `site`, `PC1` and `PC2`. All 24 models ran, with at least

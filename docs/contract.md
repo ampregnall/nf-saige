@@ -1,8 +1,8 @@
 # Stage contract
 
 This file describes the pipeline's inputs and outputs. Anything marked **planned** is not available yet.
-`--input`, `--phenotypes` and `--grm_genotypes` are required. The `local` and `test` profiles set them to
-test data.
+`--samples`, `--pheno_file`, `--phenotypes` and `--grm_genotypes` are required. The `local` and `test`
+profiles set them to test data.
 
 ## Reusing a GRM (planned)
 
@@ -15,7 +15,7 @@ parameters are reserved for this and **have no effect yet**:
 | `sparse_grm` | Sparse GRM (`.mtx`) | Steps 1 and 2 |
 | `sparse_grm_ids` | Sample IDs for the sparse GRM | Steps 1 and 2 |
 
-In a normal run, `PREPARE_GRM` creates these files, and channels will pass them to later steps. To reuse
+In a normal run, `PREPARE_GRM` creates these files, and channels pass them to later steps. To reuse
 them, each population will need its own matching set, so one path per parameter will not be enough.
 
 ## Stages
@@ -30,9 +30,9 @@ numbers, `_`, `.` or `-`.
 
 | Stage | Status | Inputs | Outputs |
 | --- | --- | --- | --- |
-| GRM markers | working | Per-chromosome PLINK files (`--grm_genotypes`), phenotype table (`--input`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
+| GRM markers | working | Per-chromosome PLINK files (`--grm_genotypes`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
 | Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<cohort>_<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<cohort>_<pop>_sparseGRM.log` |
-| Step 1: null model | in progress, not run | Phenotype table, phenotype name, sparse GRM and sample IDs, merged GRM markers | Not published yet. Step 2 needs both the `.rda` and `.varianceRatio.txt` files |
+| Step 1: null model | working for binary traits, with `sex` as the only covariate | Phenotype table (`--pheno_file`), phenotype name, sparse GRM and sample IDs, merged GRM markers | `null_model/<cohort>_<pop>_<phenotype>.rda`, matching `.varianceRatio.txt`. Step 2 needs both |
 | Step 2: set-based tests | planned | Null model, matching variance ratio file, sparse GRM, genotypes, group files | To be decided |
 | Step 3: LD matrices | planned | To be decided | LD matrices for META-SAIGE |
 | Export filter | planned | Step 2 results | Results with cells under 20 suppressed |
@@ -44,18 +44,43 @@ Check `<cohort>_<pop>.summary.tsv` for `WARNING` lines about low marker counts. 
 - Provide one PLINK 1 fileset (`.bed`, `.bim`, `.fam`) for each chromosome in `--chromosomes`.
 - Include rare variants, and do not LD-prune the files. The pipeline uses them to select
   variance-ratio markers as well as common GRM markers.
-- `FID` and `IID` must match the phenotype table. The GRM steps only use autosomes.
+- `FID` and `IID` must match the sample file, and `IID` must match the phenotype table. The GRM steps
+  only use autosomes.
 
-## Phenotype table (`--input`)
+## Sample file (`--samples`)
 
-Use an uncompressed, **tab-delimited** file with a header, one row per sample and **Unix (LF) line
-endings**. With Windows line endings, no samples match if `POP` is the last column.
+This file sets which samples are in each population's GRM. Use an uncompressed, **tab-delimited** file
+with a header and one row per sample. Columns can be in any order:
 
 | Column | Required | Meaning |
 | --- | --- | --- |
 | `FID` | yes | Family ID, matching the `.fam` file |
 | `IID` | yes | Unique sample ID, matching the `.fam` file |
-| `POP` | yes | Population label, exactly matching a value in `--populations` |
+| `POP` | yes | Population label. Samples are used if it exactly matches a value in `--populations` |
+
+```text
+FID	IID	POP
+HG00096	HG00096	EUR
+HG01884	HG01884	AFR
+```
+
+- **Keep this file stable.** Any change to it makes `-resume` rerun the GRM steps. Extra columns are
+  ignored, but editing them still counts as a change, so keep phenotypes and covariates in `--pheno_file`.
+- **Line endings:** use Unix (LF) line endings. Windows (CRLF) line endings also work, because the
+  pipeline removes the extra character when it reads this file.
+- **Errors:** `HARDCALL_GENOTYPES` stops if a column is missing, or if a population in `--populations`
+  has no samples in this file.
+
+## Phenotype table (`--pheno_file`)
+
+This file is used from step 1 onward, so editing it does not rerun the GRM steps. Use an uncompressed,
+**tab-delimited** file with a header, one row per sample and **Unix (LF) line endings**. Step 1 gets each
+sample's population from the GRM files, not from this table. Extra columns, such as `FID` and `POP`, are
+allowed.
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `IID` | yes | Unique sample ID, matching the `.fam` file |
 | `sex` | for step 1 | Currently hard-coded as the only covariate. Use **1 = female, 0 = male** (see below) |
 | other covariates | planned | For example, `age` or `PC1` to `PC10`. Not used yet |
 | phenotypes | for step 1 | One column per phenotype |
@@ -69,13 +94,13 @@ endings**. With Windows line endings, no samples match if `POP` is the last colu
   or `.`. Avoid R reserved words, such as `TRUE` or `if`. SAIGE uses these names in an R formula,
   so a name like `LDL-C` fails.
 
-The pipeline does not check these rules yet.
+The pipeline does not check these phenotype table rules yet.
 
 ## Phenotype list (`--phenotypes`)
 
 This is a text file with one phenotype column name per line and no header. Blank lines are ignored.
-The workflow pairs each phenotype with each population, but step 1 is not run yet. A manifest with
-settings for each phenotype is planned as a replacement.
+Step 1 runs once for each phenotype in each population. A manifest with settings for each phenotype is
+planned as a replacement.
 
 ## Trait types (planned)
 

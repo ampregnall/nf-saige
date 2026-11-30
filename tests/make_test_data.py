@@ -40,6 +40,7 @@ QUOTAS = [
     ("other", 1300),         # anything else
 ]
 
+SAMPLE_COLUMNS = ["FID", "IID", "POP"]
 PHENO_COLUMNS = ["FID", "IID", "POP", "sex", "age", "site", "PC1", "PC2",
                  "bin_pheno1", "bin_pheno2", "cont_pheno1", "cont_pheno2"]
 
@@ -253,6 +254,7 @@ def main():
                 "".join("\t".join([f[1]] + f[1:]) + "\n" for f in fam))
 
     rows = simulate(samples, rng)
+    write_table(out / "samples.tsv", rows, SAMPLE_COLUMNS)
     write_table(out / "phenotypes.tsv", rows)
     # Binary traits only for now: step 1 does not support quantitative traits yet
     (out / "phenotype_names.txt").write_bytes(b"bin_pheno1\nbin_pheno2\n")

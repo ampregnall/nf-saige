@@ -5,9 +5,13 @@
 analysis: gene
 cohort: aou_v8            # used in output paths and filenames; include the CDR version
 
-# Tab-delimited table with FID, IID, POP, phenotypes and covariates.
+# Tab-delimited sample file with FID, IID and POP. Changing this file reruns the GRM steps,
+# so keep phenotypes and covariates out of it.
+samples: gs://FILL-workspace-bucket/phenotypes/samples.tsv
+
+# Tab-delimited table with IID, phenotypes and covariates, used from step 1 onward.
 # Code sex as 1 = female, 0 = male (SAIGE's defaults, not PLINK coding).
-input: gs://FILL-workspace-bucket/phenotypes/phenotypes.tsv
+pheno_file: gs://FILL-workspace-bucket/phenotypes/phenotypes.tsv
 
 # One phenotype column name per line, with no header
 phenotypes: gs://FILL-workspace-bucket/phenotypes/phenotype_names.txt

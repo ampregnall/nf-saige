@@ -73,9 +73,11 @@ workflow {
     outdir   : ${params.outdir}
     """.stripIndent()
 
-    // Phenotype / ancestry table: one file shared by every task, so a value channel
-    ch_samples = channel.value(file(params.samples, checkIfExists: true))
+    // Each file is shared by many tasks, so these are value channels. They are separate so that
+    // editing phenotypes or covariates does not rerun the GRM steps, which only use the sample file.
+    ch_samples    = channel.value(file(params.samples, checkIfExists: true))
     ch_pheno_file = channel.value(file(params.pheno_file, checkIfExists: true))
+
     ch_populations = channel.fromList(paramList(params.populations))
     ch_phenotypes = channel
         .fromPath(params.phenotypes, checkIfExists: true)

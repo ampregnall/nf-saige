@@ -59,7 +59,8 @@ summaries are described under [Step 1 summaries](#step-1-summaries).
 
 ### Step 2 genotypes
 
-`--step2_genotypes` is a prefix containing `{chr}`, with one set of files per chromosome. These can be
+`--step2_genotypes` is a prefix containing `{chr}`, with one set of files for each chromosome in
+`--step2_chromosomes` (default: every chromosome in `--chromosomes`). These can be
 different from the GRM genotypes, for example exome data.
 
 | `--step2_format` | Files | Allele order |
@@ -79,8 +80,8 @@ different from the GRM genotypes, for example exome data.
 
 ## Group files (`--group_files`)
 
-This is a path containing `{chr}`, with one SAIGE group file per chromosome. Each gene has a `var` line, an
-`anno` line and, optionally, a `weight` line, separated by spaces or tabs:
+This is a path containing `{chr}`, with one SAIGE group file for each chromosome in `--step2_chromosomes`.
+Each gene has a `var` line, an `anno` line and, optionally, a `weight` line, separated by spaces or tabs:
 
 ```text
 GENE1 var chr21:5090094:C:T chr21:5097898:C:T

@@ -28,6 +28,8 @@ chromosomes: "1-22"
 # BGEN needs <prefix>.bgen, .bgen.bgi and .sample. PLINK needs <prefix>.bed, .bim and .fam.
 step2_genotypes: "gs://FILL-exome-genotypes/exome.chr{chr}"
 step2_format: bgen
+# If your genes are on a few chromosomes, list them here. The GRM still uses every chromosome above.
+# step2_chromosomes: "2,7,11"
 group_files: "gs://FILL-workspace-bucket/groups/groups_chr{chr}.txt"
 step2_annotations: "lof,missense:lof,missense:lof:synonymous"   # labels must match the group files
 step2_max_maf: "0.0001,0.001,0.01"

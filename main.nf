@@ -103,7 +103,16 @@ workflow {
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 
     // Genotypes and group files for steps 2 and 3, per chromosome. Empty if neither input is set.
-    def step2_inputs = readStep2Inputs(params, chromosomes)
+    // --step2_chromosomes limits these steps only: the GRM and step 1 always use every chromosome.
+    def step2_chromosomes = params.step2_chromosomes == null ? chromosomes : paramList(params.step2_chromosomes).unique()
+    if (!step2_chromosomes) {
+        error "--step2_chromosomes is empty. Leave it unset to use every chromosome in --chromosomes"
+    }
+    def not_included = step2_chromosomes - chromosomes
+    if (not_included) {
+        error "--step2_chromosomes must also be in --chromosomes. Not found: ${not_included.join(', ')}"
+    }
+    def step2_inputs = readStep2Inputs(params, step2_chromosomes)
     if (!step2_inputs) {
         log.warn "--step2_genotypes and --group_files are not set, so the run will stop after step 1"
     }

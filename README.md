@@ -53,7 +53,8 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--step2_annotations` | Masks, e.g. `lof,missense:lof` |
 | `--step2_max_maf` | MAF cutoffs, e.g. `0.0001,0.001,0.01` |
 | `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
-| `--chromosomes` | Chromosomes to use, e.g. `1-22` or `21,22` |
+| `--chromosomes` | Chromosomes for the GRM and step 1, e.g. `1-22` or `21,22`. Use `1-22` for final results |
+| `--step2_chromosomes` | Chromosomes for the input checks and steps 2 and 3, e.g. `2,7,11`. Must be in `--chromosomes`, which is the default |
 | `--cohort` | Cohort name used in output paths, filenames and `meta`. Letters, numbers, `_`, `.` and `-` only |
 | `--outdir` | Output directory |
 
@@ -89,6 +90,10 @@ nextflow run main.nf \
     --chromosomes 1-22 \
     --outdir results
 ```
+
+If your genes are on a few chromosomes, keep `--chromosomes 1-22` so the GRM uses the whole genome, and add
+`--step2_chromosomes 2,7,11`, for example. Only those chromosomes need step 2 genotypes and group files.
+Every gene in those group files is tested, so only include your genes of interest.
 
 Quote paths that contain `{chr}` so the shell does not change it. Add `-resume` to reuse completed tasks.
 

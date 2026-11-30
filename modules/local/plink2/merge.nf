@@ -6,7 +6,7 @@
  * All chromosomes share the same samples and no variants overlap, so plink2 simply
  * concatenates them. --pmerge-list writes .pgen/.pvar/.psam; --make-bed converts.
  *
- * Input:  [ meta, [<pop>_chr*_grm_markers.bed, .bim, .fam ...] ]   meta: id, population
+ * Input:  [ meta, [<cohort>_<pop>_chr*_grm_markers.bed, .bim, .fam ...] ]   meta: id, cohort, population
  * Output: [ meta, [<id>_grm_markers.bed, .bim, .fam] ]   (published: reused by every phenotype)
  */
 

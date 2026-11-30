@@ -13,9 +13,11 @@
  *        ch_pheno        value channel: table with FID, IID and POP columns
  *        ch_populations  one population label per item
  *        n_chr           number of chromosomes (to release each population when complete)
- * emit:  grm_markers     [ meta, [<pop>_grm_markers.bed, .bim, .fam] ]
+ *        cohort          cohort name: meta.cohort, and the start of every meta.id
+ * emit:  grm_markers     [ meta, [<cohort>_<pop>_grm_markers.bed, .bim, .fam] ]
  *        sparse_grm      [ meta, <...>.sparseGRM.mtx, <...>.sparseGRM.mtx.sampleIDs.txt ]
- *        summary         [ meta, <pop>.summary.tsv ]
+ *        summary         [ meta, <cohort>_<pop>.summary.tsv ]
+ *        meta here: id (<cohort>_<pop>), cohort, population
  */
 
 include { HARDCALL_GENOTYPES } from '../../modules/local/plink2/hardcall'
@@ -32,13 +34,14 @@ workflow PREPARE_GRM {
         ch_pheno
         ch_populations
         n_chr
+        cohort
 
     main:
         // Every population x chromosome becomes one [ meta, [bed, bim, fam] ] item
         ch_hardcall_input = ch_populations
             .combine(ch_genotypes)
             .map { population, chr, plink ->
-                def meta = [id: "${population}_chr${chr}".toString(), population: population, chromosome: chr]
+                def meta = [id: "${cohort}_${population}_chr${chr}".toString(), cohort: cohort, population: population, chromosome: chr]
                 [meta, plink]
             }
 
@@ -56,7 +59,7 @@ workflow PREPARE_GRM {
             .groupTuple(sort: { a, b -> a.name <=> b.name })
             .map { population, prune_ins, acounts ->
                 def pop = population.toString()
-                [[id: pop, population: pop], prune_ins, acounts]
+                [[id: "${cohort}_${pop}".toString(), cohort: cohort, population: pop], prune_ins, acounts]
             }
 
         // Pool per population: LD-pruned SNPs + variance-ratio markers to extract
@@ -89,7 +92,7 @@ workflow PREPARE_GRM {
             .groupTuple()
             .map { population, plinks ->
                 def pop = population.toString()
-                [[id: pop, population: pop], plinks.flatten()]
+                [[id: "${cohort}_${pop}".toString(), cohort: cohort, population: pop], plinks.flatten()]
             }
 
         MERGE_GRM_MARKERS(ch_merge_input)

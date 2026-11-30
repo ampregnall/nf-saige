@@ -3,7 +3,7 @@
 # (or -profile aou in Workbench). Input formats are described in docs/contract.md.
 
 analysis: gene
-cohort: aou_v8            # used in output paths; include the CDR version
+cohort: aou_v8            # used in output paths and filenames; include the CDR version
 
 # Tab-delimited table with FID, IID, POP, phenotypes and covariates.
 # Code sex as 1 = female, 0 = male (SAIGE's defaults, not PLINK coding).

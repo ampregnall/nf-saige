@@ -15,7 +15,7 @@
  *   conf/modules.config   publishDir and per-process tool flags
  *
  * Channels carry nf-core style tuples: [ meta, files ], where meta is a map such as
- *   [ id: 'AFR_chr21', population: 'AFR', chromosome: '21' ]
+ *   [ id: 'aou_v8_AFR_chr21', cohort: 'aou_v8', population: 'AFR', chromosome: '21' ]
  */
 
 nextflow.enable.dsl = 2
@@ -59,11 +59,17 @@ workflow {
         error "Missing required parameter(s): ${missing.collect { name -> "--${name}" }.join(', ')}. See docs/contract.md"
     }
 
+    // The cohort starts every meta.id, so it is used in filenames and shell commands
+    def cohort = params.cohort.toString()
+    if (!(cohort ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) {
+        error "Invalid --cohort '${cohort}'. Start with a letter or number, then use only letters, numbers, '_', '.' or '-'"
+    }
+
     log.info """
     nf-saige
     ================
     analysis : ${analyses.join(', ')}
-    cohort   : ${params.cohort}
+    cohort   : ${cohort}
     outdir   : ${params.outdir}
     """.stripIndent()
 
@@ -86,6 +92,6 @@ workflow {
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 
     if ('gene' in analyses) {
-        SAIGE_GENE(ch_grm_genotypes, ch_pheno, ch_populations, chromosomes.size(), ch_phenotypes)
+        SAIGE_GENE(ch_grm_genotypes, ch_pheno, ch_populations, chromosomes.size(), ch_phenotypes, cohort)
     }
 }

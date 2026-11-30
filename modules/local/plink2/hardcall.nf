@@ -2,7 +2,7 @@
  * HARDCALL_GENOTYPES
  * Subsets one chromosome's PLINK fileset to one population and applies variant QC.
  *
- * Input:  [ meta, [bed, bim, fam] ]   meta: id, population, chromosome
+ * Input:  [ meta, [bed, bim, fam] ]   meta: id, cohort, population, chromosome
  *         pheno                       table with FID, IID and POP columns (shared by all tasks)
  * Output: [ meta, [<id>.bed, <id>.bim, <id>.fam] ]
  */

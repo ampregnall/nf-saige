@@ -6,7 +6,7 @@
  *   - up to params.vr_n_markers random non-pruned variants per SAIGE MAC category
  *     (variance-ratio markers; createSparseGRM.R ignores them via --minMAFforGRM).
  *
- * Input:  [ meta, [<id>.prune.in ...], [<id>.acount ...] ]   meta: id, population
+ * Input:  [ meta, [<id>.prune.in ...], [<id>.acount ...] ]   meta: id, cohort, population
  * Output: [ meta, <id>.extract.txt ]    variant IDs to extract from each chromosome
  *         [ meta, <id>.summary.tsv ]    counts, plus WARNING lines if anything looks off
  */

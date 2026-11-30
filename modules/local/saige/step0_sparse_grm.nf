@@ -3,7 +3,7 @@
  * Builds the sparse genetic relationship matrix once per population.
  * Every phenotype's null model (step 1) reuses it.
  *
- * Input:  [ meta, [<pop>_grm_markers.bed, .bim, .fam] ]   output of MERGE_GRM_MARKERS
+ * Input:  [ meta, [<cohort>_<pop>_grm_markers.bed, .bim, .fam] ]   output of MERGE_GRM_MARKERS
  *         The set also holds rare variance-ratio markers; --minMAFforGRM keeps them
  *         out of the GRM, which samples numRandomMarkerforSparseKin common markers.
  * Output: [ meta, <id>_sparseGRM_relatednessCutoff_<cutoff>_<n>_randomMarkersUsed.sparseGRM.mtx,

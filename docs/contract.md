@@ -20,18 +20,24 @@ them, each population will need its own matching set, so one path per parameter 
 
 ## Stages
 
-Published paths are relative to `<outdir>/<cohort>/`.
+Published paths are relative to `<outdir>/<cohort>/`. Filenames also start with the cohort, so files from
+different cohorts stay distinct when they are brought together, for example for META-SAIGE.
+
+In the pipeline, every `meta` map includes `cohort` and `population`, and `meta.id` starts with
+`<cohort>_<pop>`. Use `meta.cohort` and `meta.population` to match files; do not split `meta.id`, because
+cohort names can contain `_`. `--cohort` must start with a letter or number, then use only letters,
+numbers, `_`, `.` or `-`.
 
 | Stage | Status | Inputs | Outputs |
 | --- | --- | --- | --- |
-| GRM markers | working | Per-chromosome PLINK files (`--grm_genotypes`), phenotype table (`--input`) | `grm_markers/<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<pop>.summary.tsv` |
-| Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<pop>_sparseGRM.log` |
+| GRM markers | working | Per-chromosome PLINK files (`--grm_genotypes`), phenotype table (`--input`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
+| Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<cohort>_<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<cohort>_<pop>_sparseGRM.log` |
 | Step 1: null model | in progress, not run | Phenotype table, phenotype name, sparse GRM and sample IDs, merged GRM markers | Not published yet. Step 2 needs both the `.rda` and `.varianceRatio.txt` files |
 | Step 2: set-based tests | planned | Null model, matching variance ratio file, sparse GRM, genotypes, group files | To be decided |
 | Step 3: LD matrices | planned | To be decided | LD matrices for META-SAIGE |
 | Export filter | planned | Step 2 results | Results with cells under 20 suppressed |
 
-Check `<pop>.summary.tsv` for `WARNING` lines about low marker counts. They also appear in the run log.
+Check `<cohort>_<pop>.summary.tsv` for `WARNING` lines about low marker counts. They also appear in the run log.
 
 ## Genotypes
 

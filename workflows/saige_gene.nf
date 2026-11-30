@@ -22,9 +22,10 @@ workflow SAIGE_GENE {
         ch_populations     // one population label per item
         n_chr
         ch_phenotypes // list of phenotypes
+        cohort        // cohort name, added to every meta map
 
     main:
-        PREPARE_GRM(ch_grm_genotypes, ch_pheno, ch_populations, n_chr)
+        PREPARE_GRM(ch_grm_genotypes, ch_pheno, ch_populations, n_chr, cohort)
 
         //PREPARE_GRM.out.sparse_grm.view()
         ch_null_model = PREPARE_GRM.out.sparse_grm
@@ -32,7 +33,7 @@ workflow SAIGE_GENE {
             .combine(ch_pheno)
             .combine(ch_phenotypes)
             .map { meta, grm, ids, plink, pheno, phenotype ->
-                [meta + [id: "${meta.population}_${phenotype}".toString(), phenotype: phenotype],
+                [meta + [id: "${meta.id}_${phenotype}".toString(), phenotype: phenotype],
                 grm, ids, plink, pheno, phenotype] }
         
         RUN_NULL_MODEL(ch_null_model)

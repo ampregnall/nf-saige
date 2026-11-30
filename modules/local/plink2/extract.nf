@@ -3,7 +3,7 @@
  * Extracts one population's selected markers (LD-pruned SNPs + variance-ratio markers,
  * from SELECT_GRM_MARKERS) from one chromosome's hard-called PLINK fileset.
  *
- * Input:  [ meta, [bed, bim, fam], <population>.extract.txt ]   meta: id, population, chromosome
+ * Input:  [ meta, [bed, bim, fam], <cohort>_<pop>.extract.txt ]   meta: id, cohort, population, chromosome
  * Output: [ meta, [<id>_grm_markers.bed, .bim, .fam] ]
  */
 

@@ -43,7 +43,7 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--grm_genotypes` | **Required.** PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
 | `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
 | `--chromosomes` | Chromosomes to use, e.g. `1-22` or `21,22` |
-| `--cohort` | Cohort name used in output paths |
+| `--cohort` | Cohort name used in output paths, filenames and `meta`. Letters, numbers, `_`, `.` and `-` only |
 | `--outdir` | Output directory |
 
 QC, pruning, variance-ratio and GRM settings are in `nextflow.config`. The three required inputs have

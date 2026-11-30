@@ -7,7 +7,7 @@ process RUN_NULL_MODEL {
          tuple val(meta), path(sparse_grm), path(sparse_grm_samples), path(plink_files), path(pheno_file), val(phenotype) 
     
     output:
-        tuple val(meta), path("${prefix}.rda"), emit: null_model
+        tuple val(meta), path("${prefix}.rda"), path("${prefix}.varianceRatio.txt"), emit: null_model
     
     script:
     prefix    = task.ext.prefix ?: "${meta.id}"
@@ -26,5 +26,10 @@ process RUN_NULL_MODEL {
         --isCateVarianceRatio=TRUE      \\
         --outputPrefix=${prefix}        \\
         --IsOverwriteVarianceRatioFile=TRUE
+    """
+    stub:
+    prefix = task.ext.prefix ?: "${meta.id}"
+    """
+    touch ${prefix}.rda ${prefix}.varianceRatio.txt
     """
 }

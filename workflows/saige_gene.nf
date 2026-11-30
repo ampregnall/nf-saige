@@ -18,19 +18,20 @@ workflow SAIGE_GENE {
 
     take:
         ch_grm_genotypes   // [ chr, [bed, bim, fam] ]
-        ch_pheno           // value channel: FID, IID, POP columns
+        ch_samples           // value channel: FID, IID, POP columns
         ch_populations     // one population label per item
         n_chr
-        ch_phenotypes // list of phenotypes
+        ch_pheno_file // phenotype file
+        ch_phenotypes // list of phenotypes with covariates
         cohort        // cohort name, added to every meta map
 
     main:
-        PREPARE_GRM(ch_grm_genotypes, ch_pheno, ch_populations, n_chr, cohort)
+        PREPARE_GRM(ch_grm_genotypes, ch_samples, ch_populations, n_chr, cohort)
 
         //PREPARE_GRM.out.sparse_grm.view()
         ch_null_model = PREPARE_GRM.out.sparse_grm
             .join(PREPARE_GRM.out.grm_markers)
-            .combine(ch_pheno)
+            .combine(ch_pheno_file)
             .combine(ch_phenotypes)
             .map { meta, grm, ids, plink, pheno, phenotype ->
                 [meta + [id: "${meta.id}_${phenotype}".toString(), phenotype: phenotype],

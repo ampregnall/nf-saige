@@ -54,7 +54,7 @@ workflow {
     }
 
     // Report every missing input at once, before any of them is used
-    def missing = ['input', 'phenotypes', 'grm_genotypes'].findAll { name -> !params[name] }
+    def missing = ['samples', 'phenotypes', 'pheno_file', 'grm_genotypes'].findAll { name -> !params[name] }
     if (missing) {
         error "Missing required parameter(s): ${missing.collect { name -> "--${name}" }.join(', ')}. See docs/contract.md"
     }
@@ -74,8 +74,8 @@ workflow {
     """.stripIndent()
 
     // Phenotype / ancestry table: one file shared by every task, so a value channel
-    ch_pheno = channel.value(file(params.input, checkIfExists: true))
-
+    ch_samples = channel.value(file(params.samples, checkIfExists: true))
+    ch_pheno_file = channel.value(file(params.pheno_file, checkIfExists: true))
     ch_populations = channel.fromList(paramList(params.populations))
     ch_phenotypes = channel
         .fromPath(params.phenotypes, checkIfExists: true)
@@ -92,6 +92,6 @@ workflow {
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 
     if ('gene' in analyses) {
-        SAIGE_GENE(ch_grm_genotypes, ch_pheno, ch_populations, chromosomes.size(), ch_phenotypes, cohort)
+        SAIGE_GENE(ch_grm_genotypes, ch_samples, ch_populations, chromosomes.size(), ch_pheno_file, ch_phenotypes, cohort)
     }
 }

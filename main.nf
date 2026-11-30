@@ -70,6 +70,11 @@ workflow {
         error "Invalid --cohort '${cohort}'. Start with a letter or number, then use only letters, numbers, '_', '.' or '-'"
     }
 
+    // SAIGE cannot fit a binary trait with no cases, so the minimum is 1
+    if (!(params.min_cases.toString() ==~ /[1-9][0-9]*/)) {
+        error "--min_cases must be a whole number of at least 1, not '${params.min_cases}'"
+    }
+
     log.info """
     nf-saige
     ================

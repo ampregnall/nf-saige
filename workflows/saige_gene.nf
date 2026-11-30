@@ -3,6 +3,7 @@
  * Rare-variant set-based tests with SAIGE-GENE+, plus LD matrices for META-SAIGE.
  *
  *   PREPARE_GRM   marker sets + sparse GRM per population      (shared with GWAS)
+ *   case counts   skips binary analyses with too few cases, per population
  *   step 1        null model per population x phenotype x stratum
  *                 (all, female or male), plus a summary of each analysis sample
  *   input check   group files against the step 2 genotypes, per chromosome
@@ -15,12 +16,14 @@
  *        ch_pheno_file and ch_analyses are only used by step 1
  * emit:  grm_markers, sparse_grm (from PREPARE_GRM)
  *        null_model  [ meta, <id>.rda, <id>.varianceRatio.txt ]   meta adds: phenotype, trait_type, stratum
+ *        case_counts         [ meta, <cohort>_<pop>.case_counts.tsv ]   empty if there are no binary traits
  *        null_model_summary  [ meta, <id>.summary.tsv ]
  *        set_tests, single   [ meta, file ]   meta adds: chromosome
  *        ld_matrix           [ meta, folder ]   meta: id, cohort, population, chromosome
  */
 
 include { PREPARE_GRM } from '../subworkflows/local/prepare_grm'
+include { CHECK_CASE_COUNTS } from '../modules/local/saige/check_case_counts'
 include { RUN_NULL_MODEL } from '../modules/local/saige/step1_null_model'
 include { CHECK_NULL_MODEL } from '../modules/local/plink2/check_null_model'
 include { CHECK_STEP2_INPUTS } from '../modules/local/saige/check_step2_inputs'
@@ -45,7 +48,7 @@ workflow SAIGE_GENE {
         PREPARE_GRM(ch_grm_genotypes, ch_samples, ch_populations, n_chr, cohort)
 
         //PREPARE_GRM.out.sparse_grm.view()
-        ch_null_model = PREPARE_GRM.out.sparse_grm
+        ch_all_models = PREPARE_GRM.out.sparse_grm
             .join(PREPARE_GRM.out.grm_markers)
             .combine(ch_pheno_file)
             .combine(ch_analyses)
@@ -54,6 +57,39 @@ workflow SAIGE_GENE {
                 def id = "${meta.id}_${analysis.phenotype}_${analysis.stratum}".toString()
                 [meta + [id: id] + analysis.subMap(['phenotype', 'trait_type', 'stratum']),
                 grm, ids, plink, pheno, analysis] }
+
+        // Skip binary analyses with too few cases. This does not run if there are no binary traits.
+        CHECK_CASE_COUNTS(
+            PREPARE_GRM.out.sparse_grm.map { meta, _grm, ids -> [meta, ids] },
+            ch_pheno_file,
+            ch_analyses.filter { analysis -> analysis.trait_type == 'binary' }.collect()
+        )
+
+        // [ population, [[phenotype, stratum], ...] ]: the analyses to skip
+        ch_skipped = CHECK_CASE_COUNTS.out.counts.map { meta, counts ->
+            def rows = counts.splitCsv(header: true, sep: '\t')
+            def skip = rows.findAll { row -> row.status != 'run' }
+            if (skip) {
+                // Counts can be small, so they are only in the table
+                def names = skip.take(5).collect { row -> "${row.phenotype} (${row.stratum}): ${row.reason}" }.join('; ')
+                def more  = skip.size() > 5 ? "; and ${skip.size() - 5} more" : ''
+                log.warn "CHECK_CASE_COUNTS (${meta.id}): skipped ${skip.size()} of ${rows.size()} binary analyses: ${names}${more}. See ${counts.name}"
+            }
+            [meta.population, skip.collect { row -> [row.phenotype, row.stratum] }]
+        }
+
+        ch_by_trait = ch_all_models.branch { meta, _grm, _ids, _plink, _pheno, _analysis ->
+            binary: meta.trait_type == 'binary'
+            other: true
+        }
+
+        ch_enough_cases = ch_by_trait.binary
+            .map { meta, grm, ids, plink, pheno, analysis -> [meta.population, meta, grm, ids, plink, pheno, analysis] }
+            .combine(ch_skipped, by: 0)
+            .filter { _population, meta, _grm, _ids, _plink, _pheno, _analysis, skip -> !([meta.phenotype, meta.stratum] in skip) }
+            .map { _population, meta, grm, ids, plink, pheno, analysis, _skip -> [meta, grm, ids, plink, pheno, analysis] }
+
+        ch_null_model = ch_by_trait.other.mix(ch_enough_cases)
 
         RUN_NULL_MODEL(ch_null_model)
 
@@ -113,6 +149,7 @@ workflow SAIGE_GENE {
     emit:
         grm_markers = PREPARE_GRM.out.grm_markers
         sparse_grm  = PREPARE_GRM.out.sparse_grm
+        case_counts = CHECK_CASE_COUNTS.out.counts
         null_model  = RUN_NULL_MODEL.out.null_model
         null_model_summary = CHECK_NULL_MODEL.out.summary
         set_tests   = RUN_SET_BASED_TEST.out.set_tests

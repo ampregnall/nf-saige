@@ -30,9 +30,11 @@ and a phenotype table. Input formats and stage outputs are described in [`docs/c
    category for the step 1 variance ratios.
 3. Merges the selected markers across chromosomes.
 4. Builds the sparse GRM (SAIGE step 0).
-5. Fits a null model for each phenotype and stratum (all, female or male) in the manifest (SAIGE step 1).
-6. Summarises the samples and variance-ratio markers used for each model, with warnings in the run log.
-7. If step 2 inputs are set, checks each group file against the genotypes, then runs the set-based tests,
+5. Counts cases for each binary analysis and skips those below `--min_cases`.
+6. Fits a null model for each remaining phenotype and stratum (all, female or male) in the manifest
+   (SAIGE step 1).
+7. Summarises the samples and variance-ratio markers used for each model, with warnings in the run log.
+8. If step 2 inputs are set, checks each group file against the genotypes, then runs the set-based tests,
    the single-variant tests for META-SAIGE (SAIGE step 2) and the LD matrices (SAIGE step 3).
 
 The pipeline does its own QC and LD pruning. **Do not LD-prune the input genotypes or remove rare
@@ -46,6 +48,7 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--pheno_file` | **Required.** Phenotype table with `IID`, phenotypes and covariates, used from step 1 onward |
 | `--phenotypes` | **Required.** Phenotype manifest: trait type, covariates and strata for each phenotype |
 | `--grm_genotypes` | **Required.** PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
+| `--min_cases` | Skip a binary analysis with fewer cases than this in its population and stratum (default 50) |
 | `--step2_genotypes` | Step 2 genotype prefix with `{chr}`. Leave this and `--group_files` unset to stop after step 1 |
 | `--group_files` | SAIGE group file path with `{chr}` |
 | `--step2_format` | `plink` (default) or `bgen` |
@@ -66,7 +69,8 @@ own data, set all four inputs, `--populations` and `--chromosomes`.**
 effect yet**. In a normal run, the pipeline builds these files and will pass them to later steps itself.
 
 **Caching:** the GRM steps use `--samples`, not the phenotype table. With `-resume`, editing
-`--pheno_file` reruns every step 1 job but no GRM tasks. Editing a manifest row only reruns the jobs whose
+`--pheno_file` reruns the case counts and every step 1 job, but no GRM tasks. Changing `--min_cases` only
+reruns the case counts, plus any analyses that are no longer skipped. Editing a manifest row only reruns the jobs whose
 settings changed. Changing the sample file reruns the GRM steps,
 so keep phenotypes and covariates out of it. Editing a group file reruns the check and steps 2 and 3 for
 that chromosome.

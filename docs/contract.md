@@ -33,6 +33,7 @@ numbers, `_`, `.` or `-`.
 | --- | --- | --- | --- |
 | GRM markers | working | Per-chromosome PLINK files (`--grm_genotypes`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
 | Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<cohort>_<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<cohort>_<pop>_sparseGRM.log` |
+| Case counts | working | Phenotype manifest, phenotype table, sparse GRM sample IDs | `null_model/<cohort>_<pop>.case_counts.tsv`, if there are binary traits |
 | Step 1: null model | working | Phenotype manifest (`--phenotypes`), phenotype table (`--pheno_file`), sparse GRM and sample IDs, merged GRM markers | `null_model/<cohort>_<pop>_<phenotype>_<stratum>.rda`, matching `.varianceRatio.txt` (step 2 needs both) and `.summary.tsv` |
 | Step 2 input check | working | Step 2 genotypes, group files, sample file | `step2_checks/<cohort>_chr<chr>.step2_inputs.tsv` |
 | Step 2: set-based tests | working | Null model and its variance ratio file, the population's sparse GRM, step 2 genotypes, group files | `set_tests/<step 1 id>_chr<chr>.set_tests.txt`, `.markerList.txt` and `.set_singleAssoc.txt` |
@@ -148,15 +149,16 @@ allowed.
 
 - **Missing values:** use `NA`. In step 1, SAIGE drops samples with a missing value in the phenotype or
   any covariate used. Do not use codes such as `-9`: SAIGE can treat them as real values.
-- **Binary phenotypes:** use 0 for controls and 1 for cases. Each analysis needs both.
+- **Binary phenotypes:** use 0 for controls and 1 for cases. Any other value stops the run before step 1.
+  Analyses with [too few cases](#case-counts) or no controls are skipped.
 - **Names:** for phenotypes and covariates, start with a letter, then use only letters, numbers, `_`
   or `.`. Avoid R reserved words, such as `TRUE` or `if`. SAIGE uses these names in an R formula,
   so a name like `LDL-C` fails.
 
 At launch, the pipeline checks the names in the manifest and the table's header. It stops if a column used
 in the manifest is missing, any column name is repeated, or the file starts with a byte order mark (BOM).
-It also checks the codes in `sex` before each sex-stratified analysis. It does not check the other values
-in the table yet.
+Before step 1, it also checks the values of binary phenotypes, and of `sex` if there are sex-stratified
+analyses. It does not check the other values in the table yet.
 
 ## Phenotype manifest (`--phenotypes`)
 
@@ -207,6 +209,25 @@ The old format, with one phenotype name per line, stops with an error.
   Effect sizes are then on the transformed scale, so use the same approach across cohorts in a
   meta-analysis. In a sex-stratified analysis, the ranking is within that sex.
 
+## Case counts
+
+Before step 1, the pipeline counts cases and controls for each binary analysis (population, phenotype and
+stratum). It skips analyses with fewer than `--min_cases` cases (default 50) or with no controls, and the
+rest of the run continues. SAIGE 1.3.6 stops with an error if there are no cases or no controls. With no
+cases, the error is `missing value where TRUE/FALSE needed`.
+
+- **Who is counted:** the samples SAIGE would use. They have no missing phenotype or covariates, are in the
+  population's sparse GRM and, for sex-stratified analyses, have that sex.
+- **Results:** `<cohort>_<pop>.case_counts.tsv` has a row for every binary analysis, with the `status` (`run`
+  or `skip`), `reason` and counts. Skipped analyses have no step 1 or 2 results. The run log names
+  up to five skipped analyses per population, without their counts.
+- **Choosing a minimum:** 50 is a starting point, not a SAIGE requirement or a guarantee of enough power.
+  The number of controls is not checked, except that there must be at least one.
+- **Errors:** the run stops if no IIDs match the GRM, or if a binary phenotype or `sex` has an invalid code.
+  These are not treated as too few cases.
+- **Not affected:** quantitative traits are not checked. Step 3 still runs for every population, because
+  LD matrices are not specific to a phenotype.
+
 ## Step 1 summaries
 
 Each model has a `<id>.summary.tsv`, which describes the samples SAIGE used:
@@ -225,7 +246,7 @@ Each model has a `<id>.summary.tsv`, which describes the samples SAIGE used:
   merged marker set. Missing genotypes can change the counts slightly.
 - **Cutoffs:** marker selection, step 1 and the summaries all use `vr_mac_min_exclude` and
   `vr_mac_max_include`.
-- **Small counts:** summaries have exact sample counts and do not suppress small ones. Check your cohort's
+- **Small counts:** summaries and case count tables have exact sample counts and do not suppress small ones. Check your cohort's
   rules before exporting them. The `.rda` files contain individual-level data.
 
 ## Step 2 and 3 results

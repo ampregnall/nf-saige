@@ -29,13 +29,16 @@ workflow SAIGE_GENE {
         //PREPARE_GRM.out.sparse_grm.view()
         ch_null_model = PREPARE_GRM.out.sparse_grm
             .join(PREPARE_GRM.out.grm_markers)
+            .combine(ch_pheno)
             .combine(ch_phenotypes)
-            .view()
+            .map { meta, grm, ids, plink, pheno, phenotype ->
+                [meta + [id: "${meta.population}_${phenotype}".toString(), phenotype: phenotype],
+                grm, ids, plink, pheno, phenotype] }
         
-        //RUN_NULL_MODEL(ch_null_model)
+        RUN_NULL_MODEL(ch_null_model)
 
     emit:
         grm_markers = PREPARE_GRM.out.grm_markers
         sparse_grm  = PREPARE_GRM.out.sparse_grm
-        //null_model = RUN_NULL_MODEL.out.null_model
+        null_model = RUN_NULL_MODEL.out.null_model
 }

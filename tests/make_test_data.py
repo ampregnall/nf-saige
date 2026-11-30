@@ -45,6 +45,8 @@ PHENO_COLUMNS = ["FID", "IID", "POP", "sex", "age", "site", "PC1", "PC2",
                  "bin_pheno1", "bin_pheno2", "cont_pheno1", "cont_pheno2"]
 
 
+N_GENES, GENE_SIZE = 12, 60   # made-up genes per chromosome, and variants in each
+
 MANIFEST_COLUMNS = ["phenotype", "trait_type", "inv_normalize", "covariates", "cat_covariates", "strata"]
 # Both trait types, with and without inverse normalization. Covariates: several, categorical and none.
 MANIFEST = [
@@ -193,6 +195,21 @@ def write_manifest(path, manifest):
     write_table(path, [dict(zip(MANIFEST_COLUMNS, row)) for row in manifest], MANIFEST_COLUMNS)
 
 
+def write_groups(path, bim, chrom, rng):
+    """A SAIGE group file with made-up genes: blocks of neighbouring variants with random annotations.
+    The first two genes share 10 variants, because real genes can overlap. The file's first variant
+    is left out: SAIGE can use the wrong genotypes for it (see bin/check_step2_inputs.R)."""
+    ids = [line.split()[1] for line in Path(bim).read_text().splitlines()]
+    starts = [1, GENE_SIZE - 9] + [GENE_SIZE * k + 1 for k in range(3, N_GENES + 1)]
+    lines = []
+    for number, start in enumerate(starts, 1):
+        gene, variants = f"GENE{chrom}_{number}", ids[start:start + GENE_SIZE]
+        units = [rng.unit("annotation", v) for v in variants]
+        labels = ["lof" if u < 0.2 else "missense" if u < 0.6 else "synonymous" for u in units]
+        lines += [" ".join([gene, "var", *variants]), " ".join([gene, "anno", *labels])]
+    Path(path).write_bytes(("\n".join(lines) + "\n").encode())
+
+
 def write_invalid(folder, rows):
     """Copies of the phenotype table (or manifest), each with one problem for input checks to catch."""
     folder.mkdir(exist_ok=True)
@@ -267,6 +284,7 @@ def main():
                 fam = [line.split() for line in handle]
             (out / f"test_chr{chrom}.fam").write_text(
                 "".join("\t".join([f[1]] + f[1:]) + "\n" for f in fam))
+            write_groups(out / f"groups_chr{chrom}.txt", out / f"test_chr{chrom}.bim", chrom, rng)
 
     rows = simulate(samples, rng)
     write_table(out / "samples.tsv", rows, SAMPLE_COLUMNS)

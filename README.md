@@ -15,9 +15,9 @@ and a phenotype table. Input formats and stage outputs are described in [`docs/c
 | Step 1: null models, per population, phenotype and stratum | working for binary and quantitative traits |
 | Covariates and trait type per phenotype | working (see the [phenotype manifest](docs/contract.md#phenotype-manifest---phenotypes)) |
 | Sex-stratified analyses | working (see [requirements](docs/contract.md#sex-stratified-analyses)) |
-| Input checks | required inputs, file existence and the phenotype manifest are checked at launch, and sample file columns and populations in the first GRM step. Most phenotype table checks are planned |
-| Step 2: set-based tests | planned |
-| Step 3: LD matrices for META-SAIGE | planned |
+| Input checks | required inputs, file existence, the phenotype manifest, table headers and step 2 settings are checked at launch. Populations are checked in the first GRM step, and group files before steps 2 and 3. Checks of phenotype values are planned |
+| Step 2: set-based tests, and single-variant tests for META-SAIGE | working, not yet run at biobank scale |
+| Step 3: LD matrices for META-SAIGE | working, not yet run at biobank scale. Loading them in META-SAIGE has not been tested |
 | Export filter (cells under 20) | planned |
 | GWAS | planned (`--analysis gwas` stops with an error) |
 
@@ -32,6 +32,8 @@ and a phenotype table. Input formats and stage outputs are described in [`docs/c
 4. Builds the sparse GRM (SAIGE step 0).
 5. Fits a null model for each phenotype and stratum (all, female or male) in the manifest (SAIGE step 1).
 6. Summarises the samples and variance-ratio markers used for each model, with warnings in the run log.
+7. If step 2 inputs are set, checks each group file against the genotypes, then runs the set-based tests,
+   the single-variant tests for META-SAIGE (SAIGE step 2) and the LD matrices (SAIGE step 3).
 
 The pipeline does its own QC and LD pruning. **Do not LD-prune the input genotypes or remove rare
 variants:** the variance-ratio markers include variants with a MAC just above 10.
@@ -44,6 +46,12 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--pheno_file` | **Required.** Phenotype table with `IID`, phenotypes and covariates, used from step 1 onward |
 | `--phenotypes` | **Required.** Phenotype manifest: trait type, covariates and strata for each phenotype |
 | `--grm_genotypes` | **Required.** PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
+| `--step2_genotypes` | Step 2 genotype prefix with `{chr}`. Leave this and `--group_files` unset to stop after step 1 |
+| `--group_files` | SAIGE group file path with `{chr}` |
+| `--step2_format` | `plink` (default) or `bgen` |
+| `--step2_allele_order` | PLINK only: `alt-first` (default) or `ref-first` |
+| `--step2_annotations` | Masks, e.g. `lof,missense:lof` |
+| `--step2_max_maf` | MAF cutoffs, e.g. `0.0001,0.001,0.01` |
 | `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
 | `--chromosomes` | Chromosomes to use, e.g. `1-22` or `21,22` |
 | `--cohort` | Cohort name used in output paths, filenames and `meta`. Letters, numbers, `_`, `.` and `-` only |
@@ -59,7 +67,11 @@ effect yet**. In a normal run, the pipeline builds these files and will pass the
 **Caching:** the GRM steps use `--samples`, not the phenotype table. With `-resume`, editing
 `--pheno_file` reruns every step 1 job but no GRM tasks. Editing a manifest row only reruns the jobs whose
 settings changed. Changing the sample file reruns the GRM steps,
-so keep phenotypes and covariates out of it.
+so keep phenotypes and covariates out of it. Editing a group file reruns the check and steps 2 and 3 for
+that chromosome.
+
+**PLINK files:** steps 2 and 3 stop if the first variant in a step 2 PLINK file is also in the group file.
+This avoids [a SAIGE bug](docs/contract.md#step-2-genotypes).
 
 ## Running on your own data
 
@@ -71,12 +83,14 @@ nextflow run main.nf \
     --pheno_file phenotypes.tsv \
     --phenotypes phenotype_manifest.tsv \
     --grm_genotypes '/data/cohort_chr{chr}' \
+    --step2_genotypes '/data/exome_chr{chr}' \
+    --group_files '/data/groups_chr{chr}.txt' \
     --populations EUR,AFR \
     --chromosomes 1-22 \
     --outdir results
 ```
 
-Quote the `{chr}` path so the shell does not change it. Add `-resume` to reuse completed tasks.
+Quote paths that contain `{chr}` so the shell does not change it. Add `-resume` to reuse completed tasks.
 
 | Profile | Use |
 | --- | --- |
@@ -130,5 +144,8 @@ nextflow run main.nf -profile local -stub-run
 # Run the current stages with Docker
 nextflow run main.nf -profile local -resume
 ```
+
+The `local` profile does not set step 2 inputs, so these runs stop after step 1. The smaller `test` dataset
+runs every stage.
 
 Stub runs do not check the data or fit any models.

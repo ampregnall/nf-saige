@@ -11,7 +11,8 @@
  *   main.nf               parses params into channels and calls the workflows
  *   workflows/            one file per analysis
  *   subworkflows/local/   steps shared between analyses (e.g. PREPARE_GRM)
- *   functions/            input parsing and checks (the phenotype manifest)
+ *   functions/            input parsing and checks, and settings shared by steps 2 and 3
+ *   bin/                  scripts used by processes
  *   modules/local/        one process per file, grouped by tool (plink2, saige, ...)
  *   conf/modules.config   publishDir and per-process tool flags
  *
@@ -23,6 +24,8 @@ nextflow.enable.dsl = 2
 
 include { SAIGE_GENE   } from './workflows/saige_gene'
 include { readManifest } from './functions/phenotype_manifest'
+include { checkTables  } from './functions/table_checks'
+include { readStep2Inputs } from './functions/step2_inputs'
 
 def plinkFiles(String prefix) {
     ['bed', 'bim', 'fam'].collect { ext -> file("${prefix}.${ext}", checkIfExists: true) }
@@ -77,13 +80,19 @@ workflow {
 
     // Each file is shared by many tasks, so these are value channels. They are separate so that
     // editing phenotypes or covariates does not rerun the GRM steps, which only use the sample file.
-    ch_samples    = channel.value(file(params.samples, checkIfExists: true))
-    ch_pheno_file = channel.value(file(params.pheno_file, checkIfExists: true))
+    def samples    = file(params.samples, checkIfExists: true)
+    def pheno_file = file(params.pheno_file, checkIfExists: true)
+    ch_samples     = channel.value(samples)
+    ch_pheno_file  = channel.value(pheno_file)
 
-    ch_populations = channel.fromList(paramList(params.populations))
+    def populations = paramList(params.populations)
+    ch_populations  = channel.fromList(populations)
 
-    // One item per phenotype x stratum. The manifest is checked here, before any task starts.
-    ch_analyses = channel.fromList(readManifest(params.phenotypes.toString()))
+    // One item per phenotype x stratum. The manifest, and the columns it needs in the input tables,
+    // are checked here, before any task starts.
+    def analyses_to_run = readManifest(params.phenotypes.toString())
+    checkTables(samples, pheno_file, analyses_to_run)
+    ch_analyses = channel.fromList(analyses_to_run)
 
     // GRM marker source, one PLINK fileset per chromosome: params.grm_genotypes is a prefix
     // template with {chr}. Files are checked here, before any task starts.
@@ -93,7 +102,15 @@ workflow {
     }
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 
+    // Genotypes and group files for steps 2 and 3, per chromosome. Empty if neither input is set.
+    def step2_inputs = readStep2Inputs(params, chromosomes)
+    if (!step2_inputs) {
+        log.warn "--step2_genotypes and --group_files are not set, so the run will stop after step 1"
+    }
+    ch_step2_inputs = channel.fromList(step2_inputs)
+
     if ('gene' in analyses) {
-        SAIGE_GENE(ch_grm_genotypes, ch_samples, ch_populations, chromosomes.size(), ch_pheno_file, ch_analyses, cohort)
+        SAIGE_GENE(ch_grm_genotypes, ch_samples, ch_populations, chromosomes.size(), ch_pheno_file, ch_analyses,
+            ch_step2_inputs, populations.join(','), cohort)
     }
 }

@@ -24,5 +24,13 @@ populations: FILL-population-labels   # comma-separated, e.g. EUR,AFR
 grm_genotypes: "gs://FILL-workspace-bucket/genotypes/aou_v8_chr{chr}"
 chromosomes: "1-22"
 
+# Steps 2 and 3: remove both inputs to stop after step 1.
+# BGEN needs <prefix>.bgen, .bgen.bgi and .sample. PLINK needs <prefix>.bed, .bim and .fam.
+step2_genotypes: "gs://FILL-exome-genotypes/exome.chr{chr}"
+step2_format: bgen
+group_files: "gs://FILL-workspace-bucket/groups/groups_chr{chr}.txt"
+step2_annotations: "lof,missense:lof,missense:lof:synonymous"   # labels must match the group files
+step2_max_maf: "0.0001,0.001,0.01"
+
 grm_n_markers: 5000
 grm_relatedness_cutoff: 0.05

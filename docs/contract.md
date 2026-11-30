@@ -2,7 +2,8 @@
 
 This file describes the pipeline's inputs and outputs. Anything marked **planned** is not available yet.
 `--samples`, `--pheno_file`, `--phenotypes` and `--grm_genotypes` are required. The `local` and `test`
-profiles set them to test data.
+profiles set them to test data. Steps 2 and 3 also need `--step2_genotypes` and `--group_files`. If neither
+is set, the run stops after step 1. The `test` profile sets both.
 
 ## Reusing a GRM (planned)
 
@@ -33,14 +34,19 @@ numbers, `_`, `.` or `-`.
 | GRM markers | working | Per-chromosome PLINK files (`--grm_genotypes`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
 | Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<cohort>_<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<cohort>_<pop>_sparseGRM.log` |
 | Step 1: null model | working | Phenotype manifest (`--phenotypes`), phenotype table (`--pheno_file`), sparse GRM and sample IDs, merged GRM markers | `null_model/<cohort>_<pop>_<phenotype>_<stratum>.rda`, matching `.varianceRatio.txt` (step 2 needs both) and `.summary.tsv` |
-| Step 2: set-based tests | planned | Null model, matching variance ratio file, sparse GRM, genotypes, group files | To be decided |
-| Step 3: LD matrices | planned | To be decided | LD matrices for META-SAIGE |
+| Step 2 input check | working | Step 2 genotypes, group files, sample file | `step2_checks/<cohort>_chr<chr>.step2_inputs.tsv` |
+| Step 2: set-based tests | working | Null model and its variance ratio file, the population's sparse GRM, step 2 genotypes, group files | `set_tests/<step 1 id>_chr<chr>.set_tests.txt`, `.markerList.txt` and `.set_singleAssoc.txt` |
+| Step 2: single-variant tests for META-SAIGE | working | The same as the set-based tests | `single_variant/<step 1 id>_chr<chr>.single_variant.txt` |
+| Step 3: LD matrices | working | Step 2 genotypes, group files, the population's samples | `ld_matrices/<cohort>_<pop>_chr<chr>/` |
 | Export filter | planned | Step 2 results | Results with cells under 20 suppressed |
 
 In step 1 and later, `meta` also includes `phenotype`, `trait_type` and `stratum`. The stratum is always in
 the filename, including `all`.
 
-Check both kinds of `.summary.tsv` file for `WARNING` lines. They also appear in the run log. The step 1
+In steps 2 and 3, `meta` also includes `chromosome`. Step 3 is not specific to a phenotype, so its `meta`
+has no phenotype, trait type or stratum.
+
+Check the `.summary.tsv` and `.step2_inputs.tsv` files for `WARNING` lines. They also appear in the run log. The step 1
 summaries are described under [Step 1 summaries](#step-1-summaries).
 
 ## Genotypes
@@ -50,6 +56,53 @@ summaries are described under [Step 1 summaries](#step-1-summaries).
   variance-ratio markers as well as common GRM markers.
 - `FID` and `IID` must match the sample file, and `IID` must match the phenotype table. The GRM steps
   only use autosomes.
+
+### Step 2 genotypes
+
+`--step2_genotypes` is a prefix containing `{chr}`, with one set of files per chromosome. These can be
+different from the GRM genotypes, for example exome data.
+
+| `--step2_format` | Files | Allele order |
+| --- | --- | --- |
+| `plink` (default) | `<prefix>.bed`, `.bim`, `.fam` | `--step2_allele_order`: `alt-first` (default) if A1, `.bim` column 5, is the ALT allele, otherwise `ref-first` |
+| `bgen` | `<prefix>.bgen`, `.bgen.bgi`, `.sample` | Must be `ref-first` |
+
+- **Samples:** every sample in a null model needs step 2 genotypes, or step 2 stops. Step 3 also needs them
+  for every sample in the GRM genotypes. If the two genotype sets have different samples, only include
+  people who are in both in the sample file. The input check warns if any are missing.
+- **BGEN sample files:** SAIGE needs four columns and two header lines, or one column and no header.
+- **First variant in a PLINK file:** the first variant (row 1 of the `.bim`) must not be in the group file,
+  or the input check stops the run. SAIGE 1.3.6 does not move to the start of the file before reading this
+  variant. If it has already read others, it **uses another variant's genotypes without an error**. This
+  happens if the variant's gene has p < 0.05, because the fast tests read that gene again, or if the
+  variant is in more than one gene. To fix it, remove the variant from the group file or use BGEN.
+
+## Group files (`--group_files`)
+
+This is a path containing `{chr}`, with one SAIGE group file per chromosome. Each gene has a `var` line, an
+`anno` line and, optionally, a `weight` line, separated by spaces or tabs:
+
+```text
+GENE1 var chr21:5090094:C:T chr21:5097898:C:T
+GENE1 anno lof missense
+```
+
+- **Variant IDs:** for PLINK, they must exactly match the `.bim` IDs. For BGEN, they can match the variant
+  ID or `chr:pos:ref:alt`.
+- **Genes:** each name can appear once, using only letters, numbers, `_`, `.` and `-`, because names are
+  used in filenames. A variant can be in several genes, but only once in each.
+- **Masks (`--step2_annotations`):** separate masks with commas, and labels within a mask with `:`. Labels
+  must match the group file exactly. For example, `lof` does not match `pLoF`.
+- **MAF cutoffs (`--step2_max_maf`):** one or more values, separated by commas. Both settings can also be
+  YAML lists.
+
+SAIGE skips variants and labels that do not match, and only reports unmatched variants in its log. Before
+steps 2 and 3, the input check therefore:
+
+- **stops** if a group file is not valid, none of its variants or labels match, or a matching variant ID
+  is repeated in the genotypes
+- **warns** if only some variants, labels or samples match, or if the PLINK alleles look reversed. It can
+  only check allele order if the IDs are `chr:pos:ref:alt`.
 
 ## Sample file (`--samples`)
 
@@ -72,13 +125,14 @@ HG01884	HG01884	AFR
   ignored, but editing them still counts as a change, so keep phenotypes and covariates in `--pheno_file`.
 - **Line endings:** use Unix (LF) line endings. Windows (CRLF) line endings also work, because the
   pipeline removes the extra character when it reads this file.
-- **Errors:** `HARDCALL_GENOTYPES` stops if a column is missing, or if a population in `--populations`
-  has no samples in this file.
+- **Errors:** the run stops at launch if a column is missing or repeated, or if the file starts with a byte
+  order mark (BOM). `HARDCALL_GENOTYPES` stops if a population in `--populations` has no samples.
 
 ## Phenotype table (`--pheno_file`)
 
 This file is used from step 1 onward, so editing it does not rerun the GRM steps. Use an uncompressed,
-**tab-delimited** file with a header, one row per sample and **Unix (LF) line endings**. Step 1 gets each
+**tab-delimited** file with a header and one row per sample. Unix (LF) line endings are best, but Windows
+(CRLF) line endings also work. Step 1 gets each
 sample's population from the GRM files, not from this table. Extra columns, such as `FID` and `POP`, are
 allowed.
 
@@ -98,9 +152,10 @@ allowed.
   or `.`. Avoid R reserved words, such as `TRUE` or `if`. SAIGE uses these names in an R formula,
   so a name like `LDL-C` fails.
 
-The pipeline checks names in the manifest, and the codes in `sex` before each sex-stratified analysis. It
-does not check the other phenotype table rules yet, including whether the manifest's columns are in the
-table. SAIGE stops if a column is missing, but only after the GRM steps.
+At launch, the pipeline checks the names in the manifest and the table's header. It stops if a column used
+in the manifest is missing, any column name is repeated, or the file starts with a byte order mark (BOM).
+It also checks the codes in `sex` before each sex-stratified analysis. It does not check the other values
+in the table yet.
 
 ## Phenotype manifest (`--phenotypes`)
 
@@ -171,6 +226,55 @@ Each model has a `<id>.summary.tsv`, which describes the samples SAIGE used:
   `vr_mac_max_include`.
 - **Small counts:** summaries have exact sample counts and do not suppress small ones. Check your cohort's
   rules before exporting them. The `.rda` files contain individual-level data.
+
+## Step 2 and 3 results
+
+| File | Contents |
+| --- | --- |
+| `set_tests/<id>.set_tests.txt` | Burden, SKAT and SKAT-O results for each gene, mask and MAF cutoff |
+| `set_tests/<id>.markerList.txt` | Variants in each test |
+| `set_tests/<id>.set_singleAssoc.txt` | SAIGE's single-variant results from the set-based tests. **Do not use in META-SAIGE** |
+| `single_variant/<id>.single_variant.txt` | Results for each group file variant with a MAC of at least 0.5. **Use this file in META-SAIGE** |
+
+If no variants qualify for any set-based test, `.set_tests.txt` has no results and the other two files
+may be empty.
+
+- **Settings:** step 2 uses the same MAC cutoffs as step 1, `--LOCO=FALSE` and SAIGE's fast tests. Firth
+  correction is only used for binary traits. With SKAT-O, it only changes single-variant effect sizes,
+  not burden effect sizes.
+- **Two single-variant files:** in `set_singleAssoc.txt`, SAIGE combines variants with a MAC of 10 or less
+  into `UR` rows and repeats variants that are in more than one gene. META-SAIGE needs one result for each
+  variant, and it does not report an error for either problem. The two files can have slightly different
+  variances for variants with p < 0.05.
+
+### LD matrices
+
+Each `ld_matrices/<cohort>_<pop>_chr<chr>/` folder has a `marker_info.txt` file, and a matrix file for each
+gene that has variants. For META-SAIGE, use:
+
+| META-SAIGE input | Value |
+| --- | --- |
+| `gwas_path` | `single_variant/<id>.single_variant.txt` |
+| `info_path` (R) or `--info_file_path` (command line) | `ld_matrices/<ld id>/<ld id>.marker_info.txt` |
+| `gene_file_prefix` | `ld_matrices/<ld id>/<ld id>_` |
+
+`<ld id>` is `<cohort>_<pop>_chr<chr>`, for the same population and chromosome as the `gwas_path` file.
+
+- **Format:** SAIGE 1.3.6 writes one file for all genes, with only the lower half of each matrix.
+  META-SAIGE's code reads a file for each gene and needs the full matrix, so the pipeline converts them.
+  The values were checked against the genotypes, and the layout against META-SAIGE's code and example
+  data. **Running META-SAIGE with these files has not been tested.** Its code also skips matrix files
+  with only one line, which includes genes with one variant.
+- **Samples and variants:** the matrices use all of the population's samples in the GRM genotypes, every
+  label in any mask and the highest MAF cutoff. All of the population's phenotypes and strata share them.
+- **Phenotypes with fewer samples:** META-SAIGE uses these matrices for correlations between variants, not
+  for variances. Its authors tested two traits, and found that results stayed broadly consistent if the
+  phenotype's samples were more than about 45% of those in the matrices
+  ([Meta-SAIGE paper](https://doi.org/10.1038/s41588-025-02403-y)). Check the sample counts for
+  sex-specific analyses and phenotypes with a lot of missing data. They did not test subsets by sex or
+  with different ancestry.
+- **Small counts:** step 2 and 3 results include exact counts, including genotype counts for cases and
+  controls. Small counts are not suppressed, so check your cohort's rules before exporting anything.
 
 ## Sex-stratified analyses
 

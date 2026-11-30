@@ -11,6 +11,7 @@ the phenotypes are simulated with no genetic effects, and the variants are not a
 | `samples.tsv` | `FID`, `IID` and `POP` for each sample, used by the GRM steps |
 | `phenotypes.tsv` | Simulated phenotypes and covariates, used by step 1 |
 | `phenotype_manifest.tsv` | Ten analyses per population: both trait types, with and without inverse normalization, covariates and sex strata |
+| `groups_chr{21,22}.txt` | SAIGE group files: 12 made-up genes per chromosome with random annotations. The first two genes overlap |
 | `invalid/` | Input files that each have one problem, for testing input checks |
 | `SHA256SUMS` | Checksums of the data files |
 
@@ -49,8 +50,8 @@ nextflow run main.nf -profile local,test
 Use `local,test` in that order. `test,local` uses the larger local dataset with the small dataset's
 marker settings.
 
-The `test` profile sets the inputs and lower marker counts for this small dataset. Do not use those
-marker counts for real analyses.
+The `test` profile runs every stage, with lower marker counts and higher step 2 MAF cutoffs for this small
+dataset. Do not use those settings for real analyses. Steps 2 and 3 use the same genotypes as the GRM.
 
 SAIGE 1.3.6 step 1 was also run directly on all 24 combinations of population, sex group (all, female,
 male) and trait, adjusting for `sex`, `age`, `site`, `PC1` and `PC2`. All 24 models ran, with at least

@@ -11,6 +11,7 @@
  *   main.nf               parses params into channels and calls the workflows
  *   workflows/            one file per analysis
  *   subworkflows/local/   steps shared between analyses (e.g. PREPARE_GRM)
+ *   functions/            input parsing and checks (the phenotype manifest)
  *   modules/local/        one process per file, grouped by tool (plink2, saige, ...)
  *   conf/modules.config   publishDir and per-process tool flags
  *
@@ -20,7 +21,8 @@
 
 nextflow.enable.dsl = 2
 
-include { SAIGE_GENE } from './workflows/saige_gene'
+include { SAIGE_GENE   } from './workflows/saige_gene'
+include { readManifest } from './functions/phenotype_manifest'
 
 def plinkFiles(String prefix) {
     ['bed', 'bim', 'fam'].collect { ext -> file("${prefix}.${ext}", checkIfExists: true) }
@@ -79,11 +81,9 @@ workflow {
     ch_pheno_file = channel.value(file(params.pheno_file, checkIfExists: true))
 
     ch_populations = channel.fromList(paramList(params.populations))
-    ch_phenotypes = channel
-        .fromPath(params.phenotypes, checkIfExists: true)
-        .splitText()
-        .map { it.trim() }
-        .filter { it }
+
+    // One item per phenotype x stratum. The manifest is checked here, before any task starts.
+    ch_analyses = channel.fromList(readManifest(params.phenotypes.toString()))
 
     // GRM marker source, one PLINK fileset per chromosome: params.grm_genotypes is a prefix
     // template with {chr}. Files are checked here, before any task starts.
@@ -94,6 +94,6 @@ workflow {
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 
     if ('gene' in analyses) {
-        SAIGE_GENE(ch_grm_genotypes, ch_samples, ch_populations, chromosomes.size(), ch_pheno_file, ch_phenotypes, cohort)
+        SAIGE_GENE(ch_grm_genotypes, ch_samples, ch_populations, chromosomes.size(), ch_pheno_file, ch_analyses, cohort)
     }
 }

@@ -13,8 +13,8 @@ samples: gs://FILL-workspace-bucket/phenotypes/samples.tsv
 # Code sex as 1 = female, 0 = male (SAIGE's defaults, not PLINK coding).
 pheno_file: gs://FILL-workspace-bucket/phenotypes/phenotypes.tsv
 
-# One phenotype column name per line, with no header
-phenotypes: gs://FILL-workspace-bucket/phenotypes/phenotype_names.txt
+# Tab-delimited manifest: phenotype, trait_type, inv_normalize, covariates, cat_covariates, strata
+phenotypes: gs://FILL-workspace-bucket/phenotypes/phenotype_manifest.tsv
 
 # Must exactly match the labels in the POP column
 populations: FILL-population-labels   # comma-separated, e.g. EUR,AFR

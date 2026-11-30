@@ -12,10 +12,10 @@ and a phenotype table. Input formats and stage outputs are described in [`docs/c
 | --- | --- |
 | GRM marker selection, per population | working |
 | Step 0: sparse GRM, per population | working |
-| Step 1: null models, per population and phenotype | working for binary traits, with `sex` as the only covariate |
-| Covariates and trait type per phenotype | planned (step 1 is hard-coded to `sex` and `binary`) |
-| Sex-stratified analyses | planned (see [requirements](docs/contract.md#sex-stratified-analyses-planned)) |
-| Input checks | required inputs and file existence are checked at launch, and sample file columns and populations in the first GRM step; other content checks are planned |
+| Step 1: null models, per population, phenotype and stratum | working for binary and quantitative traits |
+| Covariates and trait type per phenotype | working (see the [phenotype manifest](docs/contract.md#phenotype-manifest---phenotypes)) |
+| Sex-stratified analyses | working (see [requirements](docs/contract.md#sex-stratified-analyses)) |
+| Input checks | required inputs, file existence and the phenotype manifest are checked at launch, and sample file columns and populations in the first GRM step. Most phenotype table checks are planned |
 | Step 2: set-based tests | planned |
 | Step 3: LD matrices for META-SAIGE | planned |
 | Export filter (cells under 20) | planned |
@@ -30,7 +30,8 @@ and a phenotype table. Input formats and stage outputs are described in [`docs/c
    category for the step 1 variance ratios.
 3. Merges the selected markers across chromosomes.
 4. Builds the sparse GRM (SAIGE step 0).
-5. Fits a null model for each phenotype (SAIGE step 1).
+5. Fits a null model for each phenotype and stratum (all, female or male) in the manifest (SAIGE step 1).
+6. Summarises the samples and variance-ratio markers used for each model, with warnings in the run log.
 
 The pipeline does its own QC and LD pruning. **Do not LD-prune the input genotypes or remove rare
 variants:** the variance-ratio markers include variants with a MAC just above 10.
@@ -41,7 +42,7 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | --- | --- |
 | `--samples` | **Required.** Sample file with `FID`, `IID` and `POP`, used by the GRM steps |
 | `--pheno_file` | **Required.** Phenotype table with `IID`, phenotypes and covariates, used from step 1 onward |
-| `--phenotypes` | **Required.** Text file with one phenotype column name per line |
+| `--phenotypes` | **Required.** Phenotype manifest: trait type, covariates and strata for each phenotype |
 | `--grm_genotypes` | **Required.** PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
 | `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
 | `--chromosomes` | Chromosomes to use, e.g. `1-22` or `21,22` |
@@ -56,7 +57,8 @@ own data, set all four inputs, `--populations` and `--chromosomes`.**
 effect yet**. In a normal run, the pipeline builds these files and will pass them to later steps itself.
 
 **Caching:** the GRM steps use `--samples`, not the phenotype table. With `-resume`, editing
-`--pheno_file` reruns every step 1 job but no GRM tasks. Changing the sample file reruns the GRM steps,
+`--pheno_file` reruns every step 1 job but no GRM tasks. Editing a manifest row only reruns the jobs whose
+settings changed. Changing the sample file reruns the GRM steps,
 so keep phenotypes and covariates out of it.
 
 ## Running on your own data
@@ -67,7 +69,7 @@ nextflow run main.nf \
     --cohort my_cohort \
     --samples samples.tsv \
     --pheno_file phenotypes.tsv \
-    --phenotypes phenotype_names.txt \
+    --phenotypes phenotype_manifest.tsv \
     --grm_genotypes '/data/cohort_chr{chr}' \
     --populations EUR,AFR \
     --chromosomes 1-22 \
@@ -119,7 +121,7 @@ marker settings.
 
 The commands below use the larger test data in `assets/test/`. Git does not track it, so they will not
 work from a fresh clone. You need the chr21 and chr22 PLINK files (`1kg_hg38_chr{chr}`), `samples.txt`,
-`dummy_pheno.txt` and `phenotypes.txt`.
+`dummy_pheno.txt` and `phenotype_manifest.tsv`.
 
 ```bash
 # Check the workflow wiring without running the tools

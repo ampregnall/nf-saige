@@ -1,0 +1,5 @@
+phenotype	trait_type	inv_normalize	covariates	cat_covariates	strata
+bin_pheno1	binary		sex,age,site,PC1,PC2	site	all,female,male
+bin_pheno2	binary				all
+cont_pheno1	quantitative	FALSE	sex,age,PC1,PC2		all,female,male
+cont_pheno2	quantitative	TRUE	sex,age,site,PC1,PC2	site	all,female,male

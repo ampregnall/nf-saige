@@ -10,7 +10,7 @@ the phenotypes are simulated with no genetic effects, and the variants are not a
 | `test_chr{21,22}.{bed,bim,fam}` | 800 samples and 7,000 variants per chromosome |
 | `samples.tsv` | `FID`, `IID` and `POP` for each sample, used by the GRM steps |
 | `phenotypes.tsv` | Simulated phenotypes and covariates, used by step 1 |
-| `phenotype_names.txt` | `bin_pheno1` and `bin_pheno2` (step 1 only supports binary traits for now) |
+| `phenotype_manifest.tsv` | Ten analyses per population: both trait types, with and without inverse normalization, covariates and sex strata |
 | `invalid/` | Input files that each have one problem, for testing input checks |
 | `SHA256SUMS` | Checksums of the data files |
 
@@ -32,7 +32,7 @@ the phenotypes are simulated with no genetic effects, and the variants are not a
 | `no_sex_column.tsv` | No `sex` column |
 | `crlf_pop_last.tsv` | Windows line endings, with `POP` as the last column |
 | `unsafe_column_name.tsv` | A phenotype is named `LDL-C` |
-| `phenotypes_not_in_table.txt` | Lists `bin_pheno3`, which is not in the table |
+| `phenotypes_not_in_table.tsv` | A phenotype manifest that lists `bin_pheno3`, which is not in the table |
 
 ## Running the pipeline
 

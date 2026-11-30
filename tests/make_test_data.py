@@ -45,6 +45,16 @@ PHENO_COLUMNS = ["FID", "IID", "POP", "sex", "age", "site", "PC1", "PC2",
                  "bin_pheno1", "bin_pheno2", "cont_pheno1", "cont_pheno2"]
 
 
+MANIFEST_COLUMNS = ["phenotype", "trait_type", "inv_normalize", "covariates", "cat_covariates", "strata"]
+# Both trait types, with and without inverse normalization. Covariates: several, categorical and none.
+MANIFEST = [
+    ["bin_pheno1", "binary", "", "sex,age,site,PC1,PC2", "site", "all,female,male"],
+    ["bin_pheno2", "binary", "", "", "", "all"],
+    ["cont_pheno1", "quantitative", "FALSE", "sex,age,PC1,PC2", "", "all,female,male"],
+    ["cont_pheno2", "quantitative", "TRUE", "sex,age,site,PC1,PC2", "site", "all,female,male"],
+]
+
+
 class Hasher:
     def __init__(self, seed):
         self.seed = seed
@@ -179,8 +189,12 @@ def write_table(path, rows, columns=PHENO_COLUMNS, eol="\n"):
     Path(path).write_bytes((eol.join(lines) + eol).encode())
 
 
+def write_manifest(path, manifest):
+    write_table(path, [dict(zip(MANIFEST_COLUMNS, row)) for row in manifest], MANIFEST_COLUMNS)
+
+
 def write_invalid(folder, rows):
-    """Copies of the phenotype table (or list), each with one problem for input checks to catch."""
+    """Copies of the phenotype table (or manifest), each with one problem for input checks to catch."""
     folder.mkdir(exist_ok=True)
     copy = [dict(r) for r in rows]
     for row in copy[::20]:
@@ -194,7 +208,8 @@ def write_invalid(folder, rows):
     renamed = ["LDL-C" if c == "cont_pheno1" else c for c in PHENO_COLUMNS]
     write_table(folder / "unsafe_column_name.tsv",
                 [{**r, "LDL-C": r["cont_pheno1"]} for r in rows], renamed)
-    (folder / "phenotypes_not_in_table.txt").write_bytes(b"bin_pheno1\nbin_pheno3\n")
+    write_manifest(folder / "phenotypes_not_in_table.tsv",
+                   MANIFEST + [["bin_pheno3", "binary", "", "sex", "", "all"]])
 
 
 def main():
@@ -256,8 +271,7 @@ def main():
     rows = simulate(samples, rng)
     write_table(out / "samples.tsv", rows, SAMPLE_COLUMNS)
     write_table(out / "phenotypes.tsv", rows)
-    # Binary traits only for now: step 1 does not support quantitative traits yet
-    (out / "phenotype_names.txt").write_bytes(b"bin_pheno1\nbin_pheno2\n")
+    write_manifest(out / "phenotype_manifest.tsv", MANIFEST)
     write_invalid(out / "invalid", rows)
 
     data_files = sorted(p for p in out.rglob("*") if p.is_file()

@@ -18,6 +18,7 @@ and a phenotype table. Input formats and stage outputs are described in [`docs/c
 | Input checks | required inputs, file existence, the phenotype manifest, table headers and step 2 settings are checked at launch. Populations are checked in the first GRM step, and group files before steps 2 and 3. Checks of phenotype values are planned |
 | Step 2: set-based tests, and single-variant tests for META-SAIGE | working, not yet run at biobank scale |
 | Step 3: LD matrices for META-SAIGE | working, not yet run at biobank scale. Loading them in META-SAIGE has not been tested |
+| Combined tables of set-based tests, case counts and null model summaries | working (see [combined tables](docs/contract.md#combined-tables)) |
 | Export filter (cells under 20) | planned |
 | GWAS | planned (`--analysis gwas` stops with an error) |
 
@@ -36,6 +37,8 @@ and a phenotype table. Input formats and stage outputs are described in [`docs/c
 7. Summarises the samples and variance-ratio markers used for each model, with warnings in the run log.
 8. If step 2 inputs are set, checks each group file against the genotypes, then runs the set-based tests,
    the single-variant tests for META-SAIGE (SAIGE step 2) and the LD matrices (SAIGE step 3).
+9. Combines the set-based test results, case counts and null model summaries into one table each, with
+   columns such as population and phenotype.
 
 The pipeline does its own QC and LD pruning. **Do not LD-prune the input genotypes or remove rare
 variants:** the variance-ratio markers include variants with a MAC just above 10.

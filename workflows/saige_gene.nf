@@ -9,6 +9,7 @@
  *   input check   group files against the step 2 genotypes, per chromosome
  *   step 2        set-based tests, and single-variant tests for META-SAIGE, per null model x chromosome
  *   step 3        LD matrices for META-SAIGE, per population x chromosome (shared by its phenotypes)
+ *   collect       one table each for the case counts, step 1 summaries and set-based tests
  *
  * The input check and steps 2 and 3 do not run if ch_step2_inputs is empty.
  *
@@ -20,6 +21,8 @@
  *        null_model_summary  [ meta, <id>.summary.tsv ]
  *        set_tests, single   [ meta, file ]   meta adds: chromosome
  *        ld_matrix           [ meta, folder ]   meta: id, cohort, population, chromosome
+ *        combined            [ meta, <cohort>.<type>.tsv ]   meta: id, cohort
+ *                            type: case_counts, null_model_summary or set_tests
  */
 
 include { PREPARE_GRM } from '../subworkflows/local/prepare_grm'
@@ -30,6 +33,25 @@ include { CHECK_STEP2_INPUTS } from '../modules/local/saige/check_step2_inputs'
 include { RUN_SET_BASED_TEST } from '../modules/local/saige/step2_set_tests'
 include { RUN_SINGLE_VARIANT_TEST } from '../modules/local/saige/step2_single_variant'
 include { RUN_LD_MATRIX } from '../modules/local/saige/step3_ld_matrix'
+include { COLLECT_RESULTS as COLLECT_CASE_COUNTS } from '../modules/local/saige/collect_results'
+include { COLLECT_RESULTS as COLLECT_NULL_MODELS } from '../modules/local/saige/collect_results'
+include { COLLECT_RESULTS as COLLECT_SET_TESTS } from '../modules/local/saige/collect_results'
+
+// Row order in the combined tables, with chromosome 2 before 10
+def sortKey(Map meta) {
+    def chr = meta.chromosome ?: ''
+    [meta.population, meta.phenotype ?: '', meta.stratum ?: '', chr.isInteger() ? chr.padLeft(2, '0') : "chr${chr}"].join(' ')
+}
+
+// [ meta, file ] for each task -> one [ cohort meta, metas, files ], or nothing if there are no files.
+// Sorted so that -resume does not depend on the order in which tasks finish.
+def collectResults(ch_results, cohort) {
+    ch_results
+        .toSortedList { a, b -> sortKey(a[0]) <=> sortKey(b[0]) }
+        .filter { results -> results.size() > 0 }
+        .map { results ->
+            [[id: cohort, cohort: cohort], results.collect { r -> r[0] }, results.collect { r -> r[1] }] }
+}
 
 workflow SAIGE_GENE {
 
@@ -146,6 +168,15 @@ workflow SAIGE_GENE {
 
         RUN_LD_MATRIX(ch_ld_matrix)
 
+        // Combined tables. Only columns that the files do not already have are added.
+        // Single-variant results and LD matrices stay separate, because META-SAIGE needs them that way.
+        COLLECT_CASE_COUNTS(collectResults(CHECK_CASE_COUNTS.out.counts, cohort),
+            'case_counts', 'table', ['cohort', 'population'])
+        COLLECT_NULL_MODELS(collectResults(CHECK_NULL_MODEL.out.summary, cohort),
+            'null_model_summary', 'summary', ['cohort'])
+        COLLECT_SET_TESTS(collectResults(RUN_SET_BASED_TEST.out.set_tests, cohort),
+            'set_tests', 'table', ['cohort', 'population', 'phenotype', 'stratum', 'chromosome'])
+
     emit:
         grm_markers = PREPARE_GRM.out.grm_markers
         sparse_grm  = PREPARE_GRM.out.sparse_grm
@@ -155,4 +186,6 @@ workflow SAIGE_GENE {
         set_tests   = RUN_SET_BASED_TEST.out.set_tests
         single      = RUN_SINGLE_VARIANT_TEST.out.single
         ld_matrix   = RUN_LD_MATRIX.out.ld_matrix
+        combined    = COLLECT_CASE_COUNTS.out.combined
+            .mix(COLLECT_NULL_MODELS.out.combined, COLLECT_SET_TESTS.out.combined)
 }

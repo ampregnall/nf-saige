@@ -39,6 +39,7 @@ numbers, `_`, `.` or `-`.
 | Step 2: set-based tests | working | Null model and its variance ratio file, the population's sparse GRM, step 2 genotypes, group files | `set_tests/<step 1 id>_chr<chr>.set_tests.txt`, `.markerList.txt` and `.set_singleAssoc.txt` |
 | Step 2: single-variant tests for META-SAIGE | working | The same as the set-based tests | `single_variant/<step 1 id>_chr<chr>.single_variant.txt` |
 | Step 3: LD matrices | working | Step 2 genotypes, group files, the population's samples | `ld_matrices/<cohort>_<pop>_chr<chr>/` |
+| Combined tables | working | Case counts, step 1 summaries and set-based test results | `combined/<cohort>.case_counts.tsv`, `.null_model_summary.tsv` and `.set_tests.tsv` (see [Combined tables](#combined-tables)) |
 | Export filter | planned | Step 2 results | Results with cells under 20 suppressed |
 
 In step 1 and later, `meta` also includes `phenotype`, `trait_type` and `stratum`. The stratum is always in
@@ -268,6 +269,27 @@ may be empty.
   into `UR` rows and repeats variants that are in more than one gene. META-SAIGE needs one result for each
   variant, and it does not report an error for either problem. The two files can have slightly different
   variances for variants with p < 0.05.
+
+### Combined tables
+
+`combined/` has one table of each type for the whole cohort. The separate files are still published.
+
+| File | Rows | Columns added |
+| --- | --- | --- |
+| `<cohort>.set_tests.tsv` | Every row of every `.set_tests.txt` file | `cohort`, `population`, `phenotype`, `stratum`, `chromosome` |
+| `<cohort>.case_counts.tsv` | One per binary analysis, including those that were skipped | `cohort`, `population` |
+| `<cohort>.null_model_summary.tsv` | One per null model. `WARNING` lines are joined in `warnings` | `cohort` |
+
+- **Set-based tests:** use all of the added columns, as well as `Region`, `Group` and `max_MAF`, to identify
+  a test. SAIGE's `Cauchy` rows combine a gene's tests, and are kept. Filter on `Group` to separate them.
+- **Different columns:** columns are matched by name, and are `NA` for files that do not have them. For
+  example, SAIGE's case and control counts are only in binary trait results. Other values are not changed.
+- **No results:** files with no results add no rows. A table is not made if its stage did not run, for
+  example if there are no binary traits or the step 2 inputs are not set.
+- **Not combined:** META-SAIGE needs separate single-variant results and LD matrices. Marker lists and
+  `set_singleAssoc.txt` are large, so they are also kept separate.
+- **Populations and strata:** results are listed together, not meta-analysed. The `all` stratum includes
+  the same people as `female` and `male`.
 
 ### LD matrices
 

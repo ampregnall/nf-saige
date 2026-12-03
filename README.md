@@ -50,7 +50,8 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--samples` | **Required.** Sample file with `FID`, `IID` and `POP`, used by the GRM steps |
 | `--pheno_file` | **Required.** Phenotype table with `IID`, phenotypes and covariates, used from step 1 onward |
 | `--phenotypes` | **Required.** Phenotype manifest: trait type, covariates and strata for each phenotype |
-| `--grm_genotypes` | **Required.** PLINK 1 prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
+| `--grm_genotypes` | **Required.** Genotype prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
+| `--grm_format` | Format of `--grm_genotypes`: `plink` (default, `.bed/.bim/.fam`) or `pgen` (`.pgen`, `.pvar` or `.pvar.zst`, `.psam`) |
 | `--min_cases` | Skip a binary analysis with fewer cases than this in its population and stratum (default 50) |
 | `--step2_genotypes` | Step 2 genotype prefix with `{chr}`. Leave this and `--group_files` unset to stop after step 1 |
 | `--group_files` | SAIGE group file path with `{chr}` |

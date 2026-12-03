@@ -31,7 +31,7 @@ numbers, `_`, `.` or `-`.
 
 | Stage | Status | Inputs | Outputs |
 | --- | --- | --- | --- |
-| GRM markers | working | Per-chromosome PLINK files (`--grm_genotypes`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
+| GRM markers | working | Per-chromosome PLINK 1 or PLINK 2 files (`--grm_genotypes`, `--grm_format`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
 | Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<cohort>_<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<cohort>_<pop>_sparseGRM.log` |
 | Case counts | working | Phenotype manifest, phenotype table, sparse GRM sample IDs | `null_model/<cohort>_<pop>.case_counts.tsv`, if there are binary traits |
 | Step 1: null model | working | Phenotype manifest (`--phenotypes`), phenotype table (`--pheno_file`), sparse GRM and sample IDs, merged GRM markers | `null_model/<cohort>_<pop>_<phenotype>_<stratum>.rda`, matching `.varianceRatio.txt` (step 2 needs both) and `.summary.tsv` |
@@ -53,7 +53,12 @@ summaries are described under [Step 1 summaries](#step-1-summaries).
 
 ## Genotypes
 
-- Provide one PLINK 1 fileset (`.bed`, `.bim`, `.fam`) for each chromosome in `--chromosomes`.
+- Provide one fileset for each chromosome in `--chromosomes`, either PLINK 1 (`.bed`, `.bim`, `.fam`;
+  `--grm_format plink`, the default) or PLINK 2 (`.pgen`, `.pvar` or `.pvar.zst`, `.psam`; `--grm_format pgen`).
+  PLINK 2 files are much smaller for sequencing data. The GRM steps keep their own working files in
+  PLINK 2 and give SAIGE PLINK 1 files, so the output is the same for both formats.
+- If the `.psam` has no `FID` column, samples are matched by `IID` alone and the `FID` column of the
+  sample file is not used. In the merged GRM marker files, `FID` is then `0`.
 - Include rare variants, and do not LD-prune the files. The pipeline uses them to select
   variance-ratio markers as well as common GRM markers.
 - `FID` and `IID` must match the sample file, and `IID` must match the phenotype table. The GRM steps

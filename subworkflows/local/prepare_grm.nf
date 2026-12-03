@@ -9,7 +9,7 @@
  *   MERGE_GRM_MARKERS  (pop)         one PLINK fileset: input to step 0 and step 1
  *   SAIGE_SPARSE_GRM   (pop)         step 0
  *
- * take:  ch_genotypes    [ chr, [bed, bim, fam] ]   one item per chromosome
+ * take:  ch_genotypes    [ chr, [bed, bim, fam] or [pgen, pvar, psam] ]   one item per chromosome
  *        ch_samples      value channel: sample file with FID, IID and POP columns. Do not pass the
  *                        phenotype table: every edit to it would rerun the GRM steps
  *        ch_populations  one population label per item
@@ -38,17 +38,17 @@ workflow PREPARE_GRM {
         cohort
 
     main:
-        // Every population x chromosome becomes one [ meta, [bed, bim, fam] ] item
+        // Every population x chromosome becomes one [ meta, genotype files ] item
         ch_hardcall_input = ch_populations
             .combine(ch_genotypes)
-            .map { population, chr, plink ->
+            .map { population, chr, genotypes ->
                 def meta = [id: "${cohort}_${population}_chr${chr}".toString(), cohort: cohort, population: population, chromosome: chr]
-                [meta, plink]
+                [meta, genotypes]
             }
 
-        // Hard-call QC per population x chromosome
+        // Hard-call QC per population x chromosome. Writes PLINK 2 whatever the input format
         HARDCALL_GENOTYPES(ch_hardcall_input, ch_samples)
-        ch_hardcalled = HARDCALL_GENOTYPES.out.plink
+        ch_hardcalled = HARDCALL_GENOTYPES.out.pgen
 
         // LD pruning and allele counts per population x chromosome
         LD_PRUNE(ch_hardcalled)
@@ -78,11 +78,11 @@ workflow PREPARE_GRM {
             .map { meta, ids -> [meta.population, ids] }
 
         ch_hardcalled_keyed = ch_hardcalled
-            .map { meta, plink -> [meta.population, meta, plink] }
+            .map { meta, pgen -> [meta.population, meta, pgen] }
 
         ch_extract_input = ch_hardcalled_keyed
             .combine(ch_markers_keyed, by: 0)
-            .map { _population, meta, plink, ids -> [meta, plink, ids] }
+            .map { _population, meta, pgen, ids -> [meta, pgen, ids] }
 
         // Extract the selected markers per population x chromosome
         EXTRACT_MARKERS(ch_extract_input)

@@ -4,7 +4,7 @@
  * variance-ratio markers) and the list of LD-pruned common SNPs (for the GRM).
  * Writes ID lists only; extraction happens after the lists are pooled per population.
  *
- * Input:  [ meta, [bed, bim, fam] ]   output of HARDCALL_GENOTYPES
+ * Input:  [ meta, [pgen, pvar, psam] ]   output of HARDCALL_GENOTYPES
  * Output: [ meta, <id>.prune.in, <id>.acount ]
  */
 
@@ -14,7 +14,7 @@ process LD_PRUNE {
     container "${params.plink2_container}"
 
     input:
-        tuple val(meta), path(plink_files)
+        tuple val(meta), path(pgen_files)
 
     output:
         tuple val(meta), path("${prefix}.prune.in"), path("${prefix}.acount"), emit: markers
@@ -22,17 +22,17 @@ process LD_PRUNE {
 
     script:
     prefix    = task.ext.prefix ?: "${meta.id}"
-    def bfile = plink_files.find { f -> f.name.endsWith('.bed') }.baseName
+    def pfile = pgen_files.find { f -> f.name.endsWith('.pgen') }.baseName
     def memory = task.memory ? "--memory ${(task.memory.toMega() * 0.9) as long}" : ''
     """
-    plink2 --bfile ${bfile} \\
+    plink2 --pfile ${pfile} \\
         --threads ${task.cpus} \\
         ${memory} \\
         --freq counts \\
         --nonfounders \\
         --out ${prefix}
 
-    plink2 --bfile ${bfile} \\
+    plink2 --pfile ${pfile} \\
         --threads ${task.cpus} \\
         ${memory} \\
         --maf ${params.prune_maf} \\

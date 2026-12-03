@@ -31,6 +31,15 @@ def plinkFiles(String prefix) {
     ['bed', 'bim', 'fam'].collect { ext -> file("${prefix}.${ext}", checkIfExists: true) }
 }
 
+// PLINK 2 fileset: .pgen, .pvar (or zstd-compressed .pvar.zst) and .psam
+def pgenFiles(String prefix) {
+    def pvar = file("${prefix}.pvar").exists() ? file("${prefix}.pvar") : file("${prefix}.pvar.zst")
+    if (!pvar.exists()) {
+        error "Missing ${prefix}.pvar (or ${prefix}.pvar.zst)"
+    }
+    [file("${prefix}.pgen", checkIfExists: true), pvar, file("${prefix}.psam", checkIfExists: true)]
+}
+
 // Turn a param into a list of strings. Accepts a list or range from config/YAML
 // (['EUR','AFR'], 1..22), or a comma-separated string from the command line,
 // where 'a-b' expands to a numeric range: 'EUR,AFR', '21,22', '1-22'.
@@ -99,11 +108,17 @@ workflow {
     checkTables(samples, pheno_file, analyses_to_run)
     ch_analyses = channel.fromList(analyses_to_run)
 
-    // GRM marker source, one PLINK fileset per chromosome: params.grm_genotypes is a prefix
-    // template with {chr}. Files are checked here, before any task starts.
+    // GRM marker source, one fileset per chromosome: params.grm_genotypes is a prefix
+    // template with {chr}, in PLINK 1 (bed) or PLINK 2 (pgen) format, set by params.grm_format.
+    // Files are checked here, before any task starts.
+    def grm_format = params.grm_format.toString()
+    if (!(grm_format in ['plink', 'pgen'])) {
+        error "--grm_format must be plink or pgen, not '${grm_format}'"
+    }
     def chromosomes = paramList(params.chromosomes)
     def grm_genotypes = chromosomes.collect { chr ->
-        [chr, plinkFiles(params.grm_genotypes.replace('{chr}', chr))]
+        def prefix = params.grm_genotypes.replace('{chr}', chr)
+        [chr, grm_format == 'pgen' ? pgenFiles(prefix) : plinkFiles(prefix)]
     }
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 

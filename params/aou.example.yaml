@@ -19,9 +19,12 @@ phenotypes: gs://FILL-workspace-bucket/phenotypes/phenotype_manifest.tsv
 # Must exactly match the labels in the POP column
 populations: FILL-population-labels   # comma-separated, e.g. EUR,AFR
 
-# PLINK 1 prefix: one .bed/.bim/.fam set per chromosome. {chr} is replaced by the chromosome.
+# One fileset per chromosome. {chr} is replaced by the chromosome.
 # Include rare variants and do not LD-prune; the pipeline does its own QC and pruning.
+# grm_format pgen reads .pgen/.pvar(.zst)/.psam, which are far smaller than .bed for srWGS.
+# Use plink for .bed/.bim/.fam.
 grm_genotypes: "gs://FILL-workspace-bucket/genotypes/aou_v8_chr{chr}"
+grm_format: pgen
 chromosomes: "1-22"
 
 # Steps 2 and 3: remove both inputs to stop after step 1.

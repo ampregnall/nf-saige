@@ -5,6 +5,7 @@
  *
  * All chromosomes share the same samples and no variants overlap, so plink2 simply
  * concatenates them. --pmerge-list writes .pgen/.pvar/.psam; --make-bed converts.
+ * A whole-genome input gives a single fileset, which is only renamed (rewritten by plink2).
  *
  * Input:  [ meta, [<cohort>_<pop>_chr*_grm_markers.bed, .bim, .fam ...] ]   meta: id, cohort, population
  * Output: [ meta, [<id>_grm_markers.bed, .bim, .fam] ]   (published: reused by every phenotype)
@@ -29,7 +30,13 @@ process MERGE_GRM_MARKERS {
     # One prefix per chromosome, in natural order (chr2 before chr10)
     ls *.bed | sed 's/\\.bed\$//' | sort -V > merge_list.txt
 
-    plink2 --pmerge-list merge_list.txt bfile \\
+    if [ "\$(wc -l < merge_list.txt)" -eq 1 ]; then
+        input="--bfile \$(cat merge_list.txt)"
+    else
+        input="--pmerge-list merge_list.txt bfile"
+    fi
+
+    plink2 \$input \\
         --threads ${task.cpus} \\
         ${memory} \\
         --make-bed \\

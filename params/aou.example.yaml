@@ -25,6 +25,10 @@ populations: FILL-population-labels   # comma-separated, e.g. EUR,AFR
 # Use plink for .bed/.bim/.fam.
 grm_genotypes: "gs://FILL-workspace-bucket/genotypes/aou_v8_chr{chr}"
 grm_format: pgen
+# Or build the GRM from the whole-genome microarray file: a prefix without {chr}, PLINK 1 format.
+# The sample file's FID and IID must then match the array .fam.
+# grm_genotypes: "gs://FILL-cdr-bucket/microarray/plink/arrays"
+# grm_format: plink
 chromosomes: "1-22"
 
 # Steps 2 and 3: remove both inputs to stop after step 1.

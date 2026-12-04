@@ -1,6 +1,7 @@
 /*
  * HARDCALL_GENOTYPES
- * Subsets one chromosome's genotypes to one population and applies variant QC.
+ * Subsets one chromosome's genotypes to one population and applies variant QC. A whole-genome
+ * fileset (meta.chromosome 'genome', e.g. a microarray file) is restricted to params.chromosomes.
  * Reads PLINK 1 (.bed/.bim/.fam) or PLINK 2 (.pgen/.pvar or .pvar.zst/.psam), and always writes
  * PLINK 2, which stays small for sequencing data. EXTRACT_MARKERS writes PLINK 1 again for SAIGE.
  *
@@ -33,6 +34,9 @@ process HARDCALL_GENOTYPES {
     // A .psam with no FID column (as in All of Us) identifies samples by IID alone. plink2 then
     // matches nobody in a FID + IID keep list, so the keep list must use IID alone too.
     def iid_only = psam ? "if head -n 1 ${psam} | grep -qE '^#?IID([[:space:]]|\$)'; then id_cols=IID; fi" : ''
+    // Whole-genome input: keep the chromosomes in params.chromosomes ('1-22', '21,22' or a list).
+    // plink2 refuses --chr with --autosome; main.nf checks that these are all autosomes.
+    def chr_filter = meta.chromosome == 'genome' ? "--chr ${[params.chromosomes].flatten().join(',')}" : '--autosome'
     // Give plink2 ~90% of the task memory; it needs some headroom beyond its main workspace
     def memory = task.memory ? "--memory ${(task.memory.toMega() * 0.9) as long}" : ''
     """
@@ -68,7 +72,7 @@ process HARDCALL_GENOTYPES {
         --threads ${task.cpus} \\
         ${memory} \\
         --keep ${meta.population}.keep.txt \\
-        --autosome \\
+        ${chr_filter} \\
         --snps-only just-acgt \\
         --max-alleles 2 \\
         --set-all-var-ids '@:#:\$r:\$a' \\

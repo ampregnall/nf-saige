@@ -31,7 +31,7 @@ numbers, `_`, `.` or `-`.
 
 | Stage | Status | Inputs | Outputs |
 | --- | --- | --- | --- |
-| GRM markers | working | Per-chromosome PLINK 1 or PLINK 2 files (`--grm_genotypes`, `--grm_format`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
+| GRM markers | working | Per-chromosome or whole-genome PLINK 1 or PLINK 2 files (`--grm_genotypes`, `--grm_format`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
 | Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<cohort>_<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<cohort>_<pop>_sparseGRM.log` |
 | Case counts | working | Phenotype manifest, phenotype table, sparse GRM sample IDs | `null_model/<cohort>_<pop>.case_counts.tsv`, if there are binary traits |
 | Step 1: null model | working | Phenotype manifest (`--phenotypes`), phenotype table (`--pheno_file`), sparse GRM and sample IDs, merged GRM markers | `null_model/<cohort>_<pop>_<phenotype>_<stratum>.rda`, matching `.varianceRatio.txt` (step 2 needs both) and `.summary.tsv` |
@@ -53,7 +53,10 @@ summaries are described under [Step 1 summaries](#step-1-summaries).
 
 ## Genotypes
 
-- Provide one fileset for each chromosome in `--chromosomes`, either PLINK 1 (`.bed`, `.bim`, `.fam`;
+- Provide either one fileset for each chromosome in `--chromosomes` (a prefix with `{chr}`), or one
+  whole-genome fileset (a prefix without `{chr}`, for example a microarray file). From a whole-genome
+  fileset the GRM steps keep the chromosomes in `--chromosomes`, which must then be autosomes (`1-22`).
+  Both layouts give the same GRM markers for the same variants. Use either PLINK 1 (`.bed`, `.bim`, `.fam`;
   `--grm_format plink`, the default) or PLINK 2 (`.pgen`, `.pvar` or `.pvar.zst`, `.psam`; `--grm_format pgen`).
   PLINK 2 files are much smaller for sequencing data. The GRM steps keep their own working files in
   PLINK 2 and give SAIGE PLINK 1 files, so the output is the same for both formats.

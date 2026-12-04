@@ -9,11 +9,12 @@
  *   MERGE_GRM_MARKERS  (pop)         one PLINK fileset: input to step 0 and step 1
  *   SAIGE_SPARSE_GRM   (pop)         step 0
  *
- * take:  ch_genotypes    [ chr, [bed, bim, fam] or [pgen, pvar, psam] ]   one item per chromosome
+ * take:  ch_genotypes    [ chr, [bed, bim, fam] or [pgen, pvar, psam] ]   one item per chromosome, or
+ *                        one item with chr 'genome' for a whole-genome fileset (e.g. microarray)
  *        ch_samples      value channel: sample file with FID, IID and POP columns. Do not pass the
  *                        phenotype table: every edit to it would rerun the GRM steps
  *        ch_populations  one population label per item
- *        n_chr           number of chromosomes (to release each population when complete)
+ *        n_chr           number of items in ch_genotypes (to release each population when complete)
  *        cohort          cohort name: meta.cohort, and the start of every meta.id
  * emit:  grm_markers     [ meta, [<cohort>_<pop>_grm_markers.bed, .bim, .fam] ]
  *        sparse_grm      [ meta, <...>.sparseGRM.mtx, <...>.sparseGRM.mtx.sampleIDs.txt ]
@@ -42,7 +43,8 @@ workflow PREPARE_GRM {
         ch_hardcall_input = ch_populations
             .combine(ch_genotypes)
             .map { population, chr, genotypes ->
-                def meta = [id: "${cohort}_${population}_chr${chr}".toString(), cohort: cohort, population: population, chromosome: chr]
+                def suffix = chr == 'genome' ? 'genome' : "chr${chr}"
+                def meta = [id: "${cohort}_${population}_${suffix}".toString(), cohort: cohort, population: population, chromosome: chr]
                 [meta, genotypes]
             }
 

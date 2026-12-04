@@ -9,8 +9,5 @@ params/aou.yaml
 # macOS
 .DS_Store
 
-# Local data: test and reference genotypes (too large for GitHub)
-assets/test/
-assets/*.pgen*
-assets/*.pvar*
-assets/*.psam
+# Local data: test and reference genotypes (too large for GitHub) and example notebooks
+assets/

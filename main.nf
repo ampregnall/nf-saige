@@ -108,17 +108,29 @@ workflow {
     checkTables(samples, pheno_file, analyses_to_run)
     ch_analyses = channel.fromList(analyses_to_run)
 
-    // GRM marker source, one fileset per chromosome: params.grm_genotypes is a prefix
-    // template with {chr}, in PLINK 1 (bed) or PLINK 2 (pgen) format, set by params.grm_format.
+    // GRM marker source, in PLINK 1 (bed) or PLINK 2 (pgen) format, set by params.grm_format.
+    // params.grm_genotypes is either a prefix template with {chr} (one fileset per chromosome),
+    // or a plain prefix for one whole-genome fileset, such as a microarray file. The whole-genome
+    // fileset is one item, chromosome 'genome'; HARDCALL_GENOTYPES keeps only --chromosomes from it.
     // Files are checked here, before any task starts.
     def grm_format = params.grm_format.toString()
     if (!(grm_format in ['plink', 'pgen'])) {
         error "--grm_format must be plink or pgen, not '${grm_format}'"
     }
     def chromosomes = paramList(params.chromosomes)
-    def grm_genotypes = chromosomes.collect { chr ->
-        def prefix = params.grm_genotypes.replace('{chr}', chr)
+    def grm_template = params.grm_genotypes.toString()
+    def grm_prefixes = grm_template.contains('{chr}')
+        ? chromosomes.collect { chr -> [chr, grm_template.replace('{chr}', chr)] }
+        : [['genome', grm_template]]
+    def grm_genotypes = grm_prefixes.collect { chr, prefix ->
         [chr, grm_format == 'pgen' ? pgenFiles(prefix) : plinkFiles(prefix)]
+    }
+    if (!grm_template.contains('{chr}')) {
+        def not_autosomes = chromosomes.findAll { chr -> !(chr ==~ /[1-9]|1[0-9]|2[0-2]/) }
+        if (not_autosomes) {
+            error "--chromosomes must be autosomes (1-22) when --grm_genotypes is one whole-genome fileset. Not allowed: ${not_autosomes.join(', ')}"
+        }
+        log.info "--grm_genotypes has no {chr}: using one whole-genome fileset for the GRM (chromosomes ${chromosomes.join(',')})"
     }
     ch_grm_genotypes = channel.fromList(grm_genotypes)
 
@@ -139,7 +151,7 @@ workflow {
     ch_step2_inputs = channel.fromList(step2_inputs)
 
     if ('gene' in analyses) {
-        SAIGE_GENE(ch_grm_genotypes, ch_samples, ch_populations, chromosomes.size(), ch_pheno_file, ch_analyses,
+        SAIGE_GENE(ch_grm_genotypes, ch_samples, ch_populations, grm_genotypes.size(), ch_pheno_file, ch_analyses,
             ch_step2_inputs, populations.join(','), cohort)
     }
 }

@@ -50,7 +50,7 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--samples` | **Required.** Sample file with `FID`, `IID` and `POP`, used by the GRM steps |
 | `--pheno_file` | **Required.** Phenotype table with `IID`, phenotypes and covariates, used from step 1 onward |
 | `--phenotypes` | **Required.** Phenotype manifest: trait type, covariates and strata for each phenotype |
-| `--grm_genotypes` | **Required.** Genotype prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}` |
+| `--grm_genotypes` | **Required.** Genotype prefix with `{chr}` in place of the chromosome, e.g. `/data/cohort_chr{chr}`, or a whole-genome prefix without `{chr}`, e.g. a microarray file `/data/arrays` |
 | `--grm_format` | Format of `--grm_genotypes`: `plink` (default, `.bed/.bim/.fam`) or `pgen` (`.pgen`, `.pvar` or `.pvar.zst`, `.psam`) |
 | `--min_cases` | Skip a binary analysis with fewer cases than this in its population and stratum (default 50) |
 | `--step2_genotypes` | Step 2 genotype prefix with `{chr}`. Leave this and `--group_files` unset to stop after step 1 |
@@ -60,7 +60,7 @@ variants:** the variance-ratio markers include variants with a MAC just above 10
 | `--step2_annotations` | Masks, e.g. `lof,missense:lof` |
 | `--step2_max_maf` | MAF cutoffs, e.g. `0.0001,0.001,0.01` |
 | `--populations` | Labels that exactly match the `POP` column, e.g. `EUR,AFR` |
-| `--chromosomes` | Chromosomes for the GRM and step 1, e.g. `1-22` or `21,22`. Use `1-22` for final results |
+| `--chromosomes` | Chromosomes for the GRM and step 1, e.g. `1-22` or `21,22`. Use `1-22` for final results. With a whole-genome `--grm_genotypes`, autosomes only |
 | `--step2_chromosomes` | Chromosomes for the input checks and steps 2 and 3, e.g. `2,7,11`. Must be in `--chromosomes`, which is the default |
 | `--cohort` | Cohort name used in output paths, filenames and `meta`. Letters, numbers, `_`, `.` and `-` only |
 | `--outdir` | Output directory |
@@ -127,6 +127,10 @@ Quote paths that contain `{chr}` so the shell does not change it. Add `-resume` 
 ```bash
 nextflow run main.nf -profile aou_batch -params-file params/aou.yaml --chromosomes 21,22
 ```
+
+To build the GRM from the whole-genome microarray data instead of srWGS, set `grm_genotypes` to the array
+prefix without `{chr}` (for example `<CDR>/microarray/plink/arrays`) and `grm_format: plink`. The `FID`
+and `IID` in your sample file must match the array `.fam`, so take them from that file.
 
 This repository is public. Do not commit participant data, workspace bucket paths or project IDs.
 

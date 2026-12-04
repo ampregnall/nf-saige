@@ -11,3 +11,4 @@ params/aou.yaml
 
 # Local data: test and reference genotypes (too large for GitHub) and example notebooks
 assets/
+.ipynb_checkpoints/

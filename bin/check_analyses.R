@@ -94,14 +94,14 @@ checks[, min_cases := ifelse(trait_type == "binary", min_cases, NA)]
 checks[, vr_min_expected := vr_min_expected]
 
 expected_cols <- grep("^vr_cat[0-9]+_expected$", names(checks), value = TRUE)
-too_few_markers <- apply(as.matrix(checks[, ..expected_cols]), 1, min) < vr_min_expected
-# SAIGE also needs at least one control. The first reason that applies is reported.
-checks[, reason := fcase(
-    n_samples == 0, "no samples",
-    trait_type == "binary" & n_cases < min_cases, "too few cases",
-    trait_type == "binary" & n_controls == 0, "no controls",
-    too_few_markers, "too few variance-ratio markers",
-    default = "")]
+too_few_markers <- apply(as.matrix(checks[, expected_cols, with = FALSE]), 1, min) < vr_min_expected
+# SAIGE also needs at least one control. Reasons are assigned in reverse order, so the first that
+# applies is kept. (No fcase: the SAIGE 1.3.6 image has a data.table older than 1.13.)
+checks[, reason := ""]
+checks[too_few_markers, reason := "too few variance-ratio markers"]
+checks[trait_type == "binary" & n_controls == 0, reason := "no controls"]
+checks[trait_type == "binary" & n_cases < min_cases, reason := "too few cases"]
+checks[n_samples == 0, reason := "no samples"]
 checks[, status := ifelse(reason == "", "run", "skip")]
 setcolorder(checks, c("phenotype", "stratum", "trait_type", "status", "reason", "n_samples", "fraction",
                       "n_cases", "n_controls", "min_cases", expected_cols, "vr_min_expected"))

@@ -84,6 +84,16 @@ workflow {
         error "--min_cases must be a whole number of at least 1, not '${params.min_cases}'"
     }
 
+    // Variance-ratio markers: tiers reach the highest MAC cutoff / vr_min_fraction
+    def vr_fraction = params.vr_min_fraction.toString()
+    if (!(vr_fraction.isBigDecimal() && vr_fraction.toBigDecimal() > 0 && vr_fraction.toBigDecimal() <= 1)) {
+        error "--vr_min_fraction must be a number above 0 and at most 1, not '${params.vr_min_fraction}'"
+    }
+    // SAIGE stops below 30 markers in a category, so a lower minimum would not prevent the error
+    if (!(params.vr_min_expected.toString() ==~ /[0-9]+/ && params.vr_min_expected.toString().toInteger() >= 30)) {
+        error "--vr_min_expected must be a whole number of at least 30, not '${params.vr_min_expected}'"
+    }
+
     log.info """
     nf-saige
     ================

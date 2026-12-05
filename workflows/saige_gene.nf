@@ -3,13 +3,14 @@
  * Rare-variant set-based tests with SAIGE-GENE+, plus LD matrices for META-SAIGE.
  *
  *   PREPARE_GRM   marker sets + sparse GRM per population      (shared with GWAS)
- *   case counts   skips binary analyses with too few cases, per population
+ *   checks        skips analyses that step 1 cannot fit (too few cases, or too few
+ *                 variance-ratio markers expected), per population
  *   step 1        null model per population x phenotype x stratum
  *                 (all, female or male), plus a summary of each analysis sample
  *   input check   group files against the step 2 genotypes, per chromosome
  *   step 2        set-based tests, and single-variant tests for META-SAIGE, per null model x chromosome
  *   step 3        LD matrices for META-SAIGE, per population x chromosome (shared by its phenotypes)
- *   collect       one table each for the case counts, step 1 summaries and set-based tests
+ *   collect       one table each for the analysis checks, step 1 summaries and set-based tests
  *
  * The input check and steps 2 and 3 do not run if ch_step2_inputs is empty.
  *
@@ -17,23 +18,23 @@
  *        ch_pheno_file and ch_analyses are only used by step 1
  * emit:  grm_markers, sparse_grm (from PREPARE_GRM)
  *        null_model  [ meta, <id>.rda, <id>.varianceRatio.txt ]   meta adds: phenotype, trait_type, stratum
- *        case_counts         [ meta, <cohort>_<pop>.case_counts.tsv ]   empty if there are no binary traits
+ *        analysis_checks     [ meta, <cohort>_<pop>.analysis_checks.tsv ]
  *        null_model_summary  [ meta, <id>.summary.tsv ]
  *        set_tests, single   [ meta, file ]   meta adds: chromosome
  *        ld_matrix           [ meta, folder ]   meta: id, cohort, population, chromosome
  *        combined            [ meta, <cohort>.<type>.tsv ]   meta: id, cohort
- *                            type: case_counts, null_model_summary or set_tests
+ *                            type: analysis_checks, null_model_summary or set_tests
  */
 
 include { PREPARE_GRM } from '../subworkflows/local/prepare_grm'
-include { CHECK_CASE_COUNTS } from '../modules/local/saige/check_case_counts'
+include { CHECK_ANALYSES } from '../modules/local/saige/check_analyses'
 include { RUN_NULL_MODEL } from '../modules/local/saige/step1_null_model'
 include { CHECK_NULL_MODEL } from '../modules/local/plink2/check_null_model'
 include { CHECK_STEP2_INPUTS } from '../modules/local/saige/check_step2_inputs'
 include { RUN_SET_BASED_TEST } from '../modules/local/saige/step2_set_tests'
 include { RUN_SINGLE_VARIANT_TEST } from '../modules/local/saige/step2_single_variant'
 include { RUN_LD_MATRIX } from '../modules/local/saige/step3_ld_matrix'
-include { COLLECT_RESULTS as COLLECT_CASE_COUNTS } from '../modules/local/saige/collect_results'
+include { COLLECT_RESULTS as COLLECT_ANALYSIS_CHECKS } from '../modules/local/saige/collect_results'
 include { COLLECT_RESULTS as COLLECT_NULL_MODELS } from '../modules/local/saige/collect_results'
 include { COLLECT_RESULTS as COLLECT_SET_TESTS } from '../modules/local/saige/collect_results'
 
@@ -80,38 +81,32 @@ workflow SAIGE_GENE {
                 [meta + [id: id] + analysis.subMap(['phenotype', 'trait_type', 'stratum']),
                 grm, ids, plink, pheno, analysis] }
 
-        // Skip binary analyses with too few cases. This does not run if there are no binary traits.
-        CHECK_CASE_COUNTS(
-            PREPARE_GRM.out.sparse_grm.map { meta, _grm, ids -> [meta, ids] },
+        // Skip analyses that step 1 cannot fit: binary traits with too few cases or no controls, and any
+        // analysis in which too few variance-ratio markers are expected in a MAC category
+        CHECK_ANALYSES(
+            PREPARE_GRM.out.sparse_grm.map { meta, _grm, ids -> [meta, ids] }.join(PREPARE_GRM.out.marker_macs),
             ch_pheno_file,
-            ch_analyses.filter { analysis -> analysis.trait_type == 'binary' }.collect()
+            ch_analyses.collect()
         )
 
         // [ population, [[phenotype, stratum], ...] ]: the analyses to skip
-        ch_skipped = CHECK_CASE_COUNTS.out.counts.map { meta, counts ->
-            def rows = counts.splitCsv(header: true, sep: '\t')
+        ch_skipped = CHECK_ANALYSES.out.checks.map { meta, checks ->
+            def rows = checks.splitCsv(header: true, sep: '\t')
             def skip = rows.findAll { row -> row.status != 'run' }
             if (skip) {
                 // Counts can be small, so they are only in the table
                 def names = skip.take(5).collect { row -> "${row.phenotype} (${row.stratum}): ${row.reason}" }.join('; ')
                 def more  = skip.size() > 5 ? "; and ${skip.size() - 5} more" : ''
-                log.warn "CHECK_CASE_COUNTS (${meta.id}): skipped ${skip.size()} of ${rows.size()} binary analyses: ${names}${more}. See ${counts.name}"
+                log.warn "CHECK_ANALYSES (${meta.id}): skipped ${skip.size()} of ${rows.size()} analyses: ${names}${more}. See ${checks.name}"
             }
             [meta.population, skip.collect { row -> [row.phenotype, row.stratum] }]
         }
 
-        ch_by_trait = ch_all_models.branch { meta, _grm, _ids, _plink, _pheno, _analysis ->
-            binary: meta.trait_type == 'binary'
-            other: true
-        }
-
-        ch_enough_cases = ch_by_trait.binary
+        ch_null_model = ch_all_models
             .map { meta, grm, ids, plink, pheno, analysis -> [meta.population, meta, grm, ids, plink, pheno, analysis] }
             .combine(ch_skipped, by: 0)
             .filter { _population, meta, _grm, _ids, _plink, _pheno, _analysis, skip -> !([meta.phenotype, meta.stratum] in skip) }
             .map { _population, meta, grm, ids, plink, pheno, analysis, _skip -> [meta, grm, ids, plink, pheno, analysis] }
-
-        ch_null_model = ch_by_trait.other.mix(ch_enough_cases)
 
         RUN_NULL_MODEL(ch_null_model)
 
@@ -170,8 +165,8 @@ workflow SAIGE_GENE {
 
         // Combined tables. Only columns that the files do not already have are added.
         // Single-variant results and LD matrices stay separate, because META-SAIGE needs them that way.
-        COLLECT_CASE_COUNTS(collectResults(CHECK_CASE_COUNTS.out.counts, cohort),
-            'case_counts', 'table', ['cohort', 'population'])
+        COLLECT_ANALYSIS_CHECKS(collectResults(CHECK_ANALYSES.out.checks, cohort),
+            'analysis_checks', 'table', ['cohort', 'population'])
         COLLECT_NULL_MODELS(collectResults(CHECK_NULL_MODEL.out.summary, cohort),
             'null_model_summary', 'summary', ['cohort'])
         COLLECT_SET_TESTS(collectResults(RUN_SET_BASED_TEST.out.set_tests, cohort),
@@ -180,12 +175,12 @@ workflow SAIGE_GENE {
     emit:
         grm_markers = PREPARE_GRM.out.grm_markers
         sparse_grm  = PREPARE_GRM.out.sparse_grm
-        case_counts = CHECK_CASE_COUNTS.out.counts
+        analysis_checks = CHECK_ANALYSES.out.checks
         null_model  = RUN_NULL_MODEL.out.null_model
         null_model_summary = CHECK_NULL_MODEL.out.summary
         set_tests   = RUN_SET_BASED_TEST.out.set_tests
         single      = RUN_SINGLE_VARIANT_TEST.out.single
         ld_matrix   = RUN_LD_MATRIX.out.ld_matrix
-        combined    = COLLECT_CASE_COUNTS.out.combined
+        combined    = COLLECT_ANALYSIS_CHECKS.out.combined
             .mix(COLLECT_NULL_MODELS.out.combined, COLLECT_SET_TESTS.out.combined)
 }

@@ -33,13 +33,13 @@ numbers, `_`, `.` or `-`.
 | --- | --- | --- | --- |
 | GRM markers | working | Per-chromosome or whole-genome PLINK 1 or PLINK 2 files (`--grm_genotypes`, `--grm_format`), sample file (`--samples`) | `grm_markers/<cohort>_<pop>_grm_markers.{bed,bim,fam,log}`, `grm_markers/<cohort>_<pop>.summary.tsv` |
 | Step 0: sparse GRM | working | Merged GRM markers | `sparse_grm/<cohort>_<pop>_sparseGRM_*.sparseGRM.mtx`, matching `.sampleIDs.txt`, `<cohort>_<pop>_sparseGRM.log` |
-| Case counts | working | Phenotype manifest, phenotype table, sparse GRM sample IDs | `null_model/<cohort>_<pop>.case_counts.tsv`, if there are binary traits |
+| Analysis checks | working | Phenotype manifest, phenotype table, sparse GRM sample IDs, population MACs of the step 1 markers | `null_model/<cohort>_<pop>.analysis_checks.tsv` |
 | Step 1: null model | working | Phenotype manifest (`--phenotypes`), phenotype table (`--pheno_file`), sparse GRM and sample IDs, merged GRM markers | `null_model/<cohort>_<pop>_<phenotype>_<stratum>.rda`, matching `.varianceRatio.txt` (step 2 needs both) and `.summary.tsv` |
 | Step 2 input check | working | Step 2 genotypes, group files, sample file | `step2_checks/<cohort>_chr<chr>.step2_inputs.tsv` |
 | Step 2: set-based tests | working | Null model and its variance ratio file, the population's sparse GRM, step 2 genotypes, group files | `set_tests/<step 1 id>_chr<chr>.set_tests.txt`, `.markerList.txt` and `.set_singleAssoc.txt` |
 | Step 2: single-variant tests for META-SAIGE | working | The same as the set-based tests | `single_variant/<step 1 id>_chr<chr>.single_variant.txt` |
 | Step 3: LD matrices | working | Step 2 genotypes, group files, the population's samples | `ld_matrices/<cohort>_<pop>_chr<chr>/` |
-| Combined tables | working | Case counts, step 1 summaries and set-based test results | `combined/<cohort>.case_counts.tsv`, `.null_model_summary.tsv` and `.set_tests.tsv` (see [Combined tables](#combined-tables)) |
+| Combined tables | working | Analysis checks, step 1 summaries and set-based test results | `combined/<cohort>.analysis_checks.tsv`, `.null_model_summary.tsv` and `.set_tests.tsv` (see [Combined tables](#combined-tables)) |
 | Export filter | planned | Step 2 results | Results with cells under 20 suppressed |
 
 In step 1 and later, `meta` also includes `phenotype`, `trait_type` and `stratum`. The stratum is always in
@@ -49,7 +49,8 @@ In steps 2 and 3, `meta` also includes `chromosome`. Step 3 is not specific to a
 has no phenotype, trait type or stratum.
 
 Check the `.summary.tsv` and `.step2_inputs.tsv` files for `WARNING` lines. They also appear in the run log. The step 1
-summaries are described under [Step 1 summaries](#step-1-summaries).
+summaries are described under [Step 1 summaries](#step-1-summaries), and the GRM marker summaries under
+[Variance-ratio markers](#variance-ratio-markers).
 
 ## Genotypes
 
@@ -87,6 +88,36 @@ different from the GRM genotypes, for example exome data.
   variant. If it has already read others, it **uses another variant's genotypes without an error**. This
   happens if the variant's gene has p < 0.05, because the fast tests read that gene again, or if the
   variant is in more than one gene. To fix it, remove the variant from the group file or use BGEN.
+
+## Variance-ratio markers
+
+SAIGE-GENE+ estimates a variance ratio for each minor allele count (MAC) category in step 1
+(`vr_mac_min_exclude` and `vr_mac_max_include`; by default `10 < MAC <= 20.5` and `MAC > 20.5`). It stops
+with `number of genetic variants in ... is lower than 30` if a category has fewer than 30 markers, and
+advises at least 200.
+
+Markers are selected once per population, but SAIGE counts MAC again in the samples of each model. A model
+with a fraction f of the population (for example one sex, or a phenotype with missing values) sees a MAC of
+about f times the population MAC. Markers chosen just inside a category would then fall out of it. So the
+markers are chosen from tiers, one per doubling of MAC, with the same number in each:
+
+- **Tiers:** tier j covers population MACs above `base * 2^(j-1)` and up to `base * 2^j`, where `base` is
+  the lowest cutoff, up to the highest upper cutoff / `vr_min_fraction` (default 0.1, so 10 to 205 with the
+  default cutoffs: five tiers). `vr_n_markers` (default 1000) are taken at random from each tier.
+- **Above the last cutoff:** another `vr_n_markers` at random from all variants above the last lower cutoff,
+  for SAIGE's open-ended category.
+- **Result:** for any model with at least `vr_min_fraction` of the population, each category with a 2-fold
+  MAC range gets roughly the same number of markers. The LD-pruned common SNPs are also in the marker set,
+  and count towards the categories they fall in. `--minMAFforGRM` keeps the rare markers out of the GRM.
+- **Before step 1:** [analysis checks](#analysis-checks) estimate the counts for each model, and skip a model
+  in which a category would be too small.
+- **Changing these settings** reselects the markers, so it reruns step 0 and every model. The hard-call and
+  LD-pruning tasks are reused.
+
+`grm_markers/<cohort>_<pop>.summary.tsv` lists, for each tier, its MAC range (`vr_tier<j>_mac`, lower bound
+excluded), the variants available and the number selected, then the same for `vr_top`. A `WARNING` line
+means a pool had fewer variants than `vr_n_markers`. That is expected in small datasets, such as the test
+data, but in a biobank it may mean the input files have few rare variants.
 
 ## Group files (`--group_files`)
 
@@ -159,7 +190,7 @@ allowed.
 - **Missing values:** use `NA`. In step 1, SAIGE drops samples with a missing value in the phenotype or
   any covariate used. Do not use codes such as `-9`: SAIGE can treat them as real values.
 - **Binary phenotypes:** use 0 for controls and 1 for cases. Any other value stops the run before step 1.
-  Analyses with [too few cases](#case-counts) or no controls are skipped.
+  Analyses with [too few cases](#analysis-checks) or no controls are skipped.
 - **Names:** for phenotypes and covariates, start with a letter, then use only letters, numbers, `_`
   or `.`. Avoid R reserved words, such as `TRUE` or `if`. SAIGE uses these names in an R formula,
   so a name like `LDL-C` fails.
@@ -218,24 +249,37 @@ The old format, with one phenotype name per line, stops with an error.
   Effect sizes are then on the transformed scale, so use the same approach across cohorts in a
   meta-analysis. In a sex-stratified analysis, the ranking is within that sex.
 
-## Case counts
+## Analysis checks
 
-Before step 1, the pipeline counts cases and controls for each binary analysis (population, phenotype and
-stratum). It skips analyses with fewer than `--min_cases` cases (default 50) or with no controls, and the
-rest of the run continues. SAIGE 1.3.6 stops with an error if there are no cases or no controls. With no
-cases, the error is `missing value where TRUE/FALSE needed`.
+Before step 1, the pipeline checks every analysis (population, phenotype and stratum), and skips those that
+step 1 could not fit. The rest of the run continues.
 
 - **Who is counted:** the samples SAIGE would use. They have no missing phenotype or covariates, are in the
   population's sparse GRM and, for sex-stratified analyses, have that sex.
-- **Results:** `<cohort>_<pop>.case_counts.tsv` has a row for every binary analysis, with the `status` (`run`
-  or `skip`), `reason` and counts. Skipped analyses have no step 1 or 2 results. The run log names
-  up to five skipped analyses per population, without their counts.
-- **Choosing a minimum:** 50 is a starting point, not a SAIGE requirement or a guarantee of enough power.
-  The number of controls is not checked, except that there must be at least one.
+- **Binary traits:** skipped with fewer than `--min_cases` cases (default 50) or with no controls. SAIGE 1.3.6
+  stops with an error if there are no cases or no controls. With no cases, the error is
+  `missing value where TRUE/FALSE needed`.
+- **Every trait:** skipped if fewer than `vr_min_expected` (default 60) [variance-ratio
+  markers](#variance-ratio-markers) are expected in any MAC category. SAIGE stops below 30. In practice this
+  skips models with only a small fraction of the population, well below `vr_min_fraction`.
+- **Expected marker counts:** a marker with population MAC M is expected to have Binomial(M, n / N) minor
+  alleles in a model with n of the population's N samples, folded if that allele is the more common one
+  there. Summing the probability of each category over the markers gives the expected count. This assumes
+  that being in the model does not depend on these genotypes, and ignores missing genotypes. On the test
+  data it was within about 3% of the actual counts, for random subsets down to 5% of a population. The
+  [step 1 summary](#step-1-summaries) reports SAIGE's actual counts.
+- **Results:** `<cohort>_<pop>.analysis_checks.tsv` has a row for every analysis, with its `status` (`run`
+  or `skip`), `reason` (the first that applies: `no samples`, `too few cases`, `no controls` or
+  `too few variance-ratio markers`), `n_samples`, `fraction` of the population, case and control counts
+  (`NA` for quantitative traits), and `vr_cat<k>_expected` for each category. Skipped analyses have no
+  step 1 or 2 results. The run log names up to five skipped analyses per population, without their counts.
+- **Choosing a minimum:** 50 cases is a starting point, not a SAIGE requirement or a guarantee of enough
+  power. The number of controls is not checked, except that there must be at least one.
 - **Errors:** the run stops if no IIDs match the GRM, or if a binary phenotype or `sex` has an invalid code.
   These are not treated as too few cases.
-- **Not affected:** quantitative traits are not checked. Step 3 still runs for every population, because
-  LD matrices are not specific to a phenotype.
+- **Caching:** the checks do not change step 1's inputs. Changing `--min_cases` or `vr_min_expected` only
+  reruns the checks, plus any analyses that are no longer skipped. Step 3 still runs for every population,
+  because LD matrices are not specific to a phenotype.
 
 ## Step 1 summaries
 
@@ -249,13 +293,14 @@ Each model has a `<id>.summary.tsv`, which describes the samples SAIGE used:
 | `WARNING` | A sex mismatch, fewer than 200 markers in a category, or marker counts that are unavailable |
 
 - **When it runs:** after the model is fitted, so there is no summary if step 1 fails. SAIGE stops if a
-  category has fewer than 30 markers and advises at least 200.
+  category has fewer than 30 markers and advises at least 200. The [analysis checks](#analysis-checks)
+  estimate these counts before step 1.
 - **Marker counts:** MAC is counted in the samples used for that model. SAIGE only keeps some of the
   markers above the highest cutoff, so the last category is usually smaller than the number in the
   merged marker set. Missing genotypes can change the counts slightly.
-- **Cutoffs:** marker selection, step 1 and the summaries all use `vr_mac_min_exclude` and
-  `vr_mac_max_include`.
-- **Small counts:** summaries and case count tables have exact sample counts and do not suppress small ones. Check your cohort's
+- **Cutoffs:** marker selection, the analysis checks, step 1 and the summaries all use `vr_mac_min_exclude`
+  and `vr_mac_max_include`.
+- **Small counts:** summaries and analysis check tables have exact sample counts and do not suppress small ones. Check your cohort's
   rules before exporting them. The `.rda` files contain individual-level data.
 
 ## Step 2 and 3 results
@@ -285,7 +330,7 @@ may be empty.
 | File | Rows | Columns added |
 | --- | --- | --- |
 | `<cohort>.set_tests.tsv` | Every row of every `.set_tests.txt` file | `cohort`, `population`, `phenotype`, `stratum`, `chromosome` |
-| `<cohort>.case_counts.tsv` | One per binary analysis, including those that were skipped | `cohort`, `population` |
+| `<cohort>.analysis_checks.tsv` | One per analysis, including those that were skipped | `cohort`, `population` |
 | `<cohort>.null_model_summary.tsv` | One per null model. `WARNING` lines are joined in `warnings` | `cohort` |
 
 - **Set-based tests:** use all of the added columns, as well as `Region`, `Group` and `max_MAF`, to identify
@@ -293,7 +338,7 @@ may be empty.
 - **Different columns:** columns are matched by name, and are `NA` for files that do not have them. For
   example, SAIGE's case and control counts are only in binary trait results. Other values are not changed.
 - **No results:** files with no results add no rows. A table is not made if its stage did not run, for
-  example if there are no binary traits or the step 2 inputs are not set.
+  example if the step 2 inputs are not set.
 - **Not combined:** META-SAIGE needs separate single-variant results and LD matrices. Marker lists and
   `set_singleAssoc.txt` are large, so they are also kept separate.
 - **Populations and strata:** results are listed together, not meta-analysed. The `all` stratum includes
@@ -368,8 +413,9 @@ covariate is usable.
 - **Include at least one other covariate** that varies within each sex and is not collinear with the
   others, such as age or a PC. SAIGE then drops `sex` from the model as collinear and logs a warning,
   which is expected. With `sex` as the only covariate, step 1 crashes.
-- **Check the variance-ratio markers** in the [summary](#step-1-summaries). They are selected using the
-  whole population, but allele counts are lower within one sex.
+- **Variance-ratio markers:** allele counts are lower within one sex. Markers are
+  [selected](#variance-ratio-markers) so that a stratum with half the population keeps every MAC category
+  filled, and the [analysis checks](#analysis-checks) skip a stratum if one would not be.
 
 All strata reuse the population's sparse GRM, and SAIGE subsets it to the samples being analysed.
 

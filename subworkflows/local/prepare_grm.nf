@@ -4,7 +4,7 @@
  *
  *   HARDCALL_GENOTYPES (pop x chr)   subset to population, variant QC
  *   LD_PRUNE           (pop x chr)   LD-pruned SNP list + allele counts
- *   SELECT_GRM_MARKERS (pop)         pruned SNPs + variance-ratio markers per MAC category
+ *   SELECT_GRM_MARKERS (pop)         pruned SNPs + variance-ratio markers per MAC tier
  *   EXTRACT_MARKERS    (pop x chr)   extract the selected markers
  *   MERGE_GRM_MARKERS  (pop)         one PLINK fileset: input to step 0 and step 1
  *   SAIGE_SPARSE_GRM   (pop)         step 0
@@ -18,6 +18,7 @@
  *        cohort          cohort name: meta.cohort, and the start of every meta.id
  * emit:  grm_markers     [ meta, [<cohort>_<pop>_grm_markers.bed, .bim, .fam] ]
  *        sparse_grm      [ meta, <...>.sparseGRM.mtx, <...>.sparseGRM.mtx.sampleIDs.txt ]
+ *        marker_macs     [ meta, <cohort>_<pop>.marker_macs.tsv ]   population MAC of each marker, for CHECK_ANALYSES
  *        summary         [ meta, <cohort>_<pop>.summary.tsv ]
  *        meta here: id (<cohort>_<pop>), cohort, population
  */
@@ -106,5 +107,6 @@ workflow PREPARE_GRM {
     emit:
         grm_markers = MERGE_GRM_MARKERS.out.grm_markers
         sparse_grm  = SAIGE_SPARSE_GRM.out.grm
+        marker_macs = SELECT_GRM_MARKERS.out.marker_macs
         summary     = SELECT_GRM_MARKERS.out.summary
 }
